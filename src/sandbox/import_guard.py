@@ -2,6 +2,7 @@
 
 import builtins
 from collections.abc import Iterable
+from types import ModuleType
 
 
 class ImportGuard:
@@ -17,6 +18,14 @@ class ImportGuard:
 
     def import_module(self, name, globals=None, locals=None, fromlist=(), level=0):
         """Replace `__import__`, refusing modules that are not authorized."""
-        if not self.is_allowed(name):
-            raise ImportError(f"Import of '{name}' is not allowed")
-        return builtins.__import__(name, globals, locals, fromlist, level)
+        self._require_allowed(name)
+        module = builtins.__import__(name, globals, locals, fromlist, level)
+        for item in fromlist or ():
+            value = getattr(module, item, None)
+            if isinstance(value, ModuleType):
+                self._require_allowed(value.__name__)
+        return module
+
+    def _require_allowed(self, module_name: str) -> None:
+        if not self.is_allowed(module_name):
+            raise ImportError(f"Import of '{module_name}' is not allowed")

@@ -36,3 +36,14 @@ def test_authorized_import_works():
 def test_unauthorized_import_is_refused():
     with pytest.raises(ImportError, match="'os' is not allowed"):
         run_with_guard("import os", ["math"])
+
+
+def test_function_can_be_imported_from_authorized_module():
+    namespace = run_with_guard("from random import randint", ["random"])
+
+    assert callable(namespace["randint"])
+
+
+def test_module_hidden_inside_authorized_module_is_refused():
+    with pytest.raises(ImportError, match="'os' is not allowed"):
+        run_with_guard("from random import _os", ["random"])
