@@ -1,5 +1,6 @@
 """Import rules for sandboxed code."""
 
+import builtins
 from collections.abc import Iterable
 
 
@@ -13,3 +14,9 @@ class ImportGuard:
 
     def is_allowed(self, module_name: str) -> bool:
         return module_name in self._modules or module_name.startswith(self._submodule_prefixes)
+
+    def import_module(self, name, globals=None, locals=None, fromlist=(), level=0):
+        """Replace `__import__`, refusing modules that are not authorized."""
+        if not self.is_allowed(name):
+            raise ImportError(f"Import of '{name}' is not allowed")
+        return builtins.__import__(name, globals, locals, fromlist, level)
