@@ -1,0 +1,15 @@
+"""Import rules for sandboxed code."""
+
+from collections.abc import Iterable
+
+
+class ImportGuard:
+    """Decides which modules sandboxed code may import."""
+
+    def __init__(self, authorized_imports: Iterable[str]) -> None:
+        entries = set(authorized_imports)
+        self._modules = {entry for entry in entries if not entry.endswith(".*")}
+        self._submodule_prefixes = tuple(entry[:-1] for entry in entries - self._modules)
+
+    def is_allowed(self, module_name: str) -> bool:
+        return module_name in self._modules or module_name.startswith(self._submodule_prefixes)
