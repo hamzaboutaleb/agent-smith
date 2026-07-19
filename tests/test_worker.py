@@ -1,0 +1,56 @@
+import multiprocessing
+
+import pytest
+
+from sandbox.config import SandboxConfig
+from sandbox.worker import run_worker
+
+REACH_MODULES = "import re\nmodules = re.enum.sys.modules\n"
+
+
+@pytest.fixture
+def run_in_worker(tmp_path, monkeypatch):
+    monkeypatch.setenv("SECRET_KEY", "do-not-leak")
+    context = multiprocessing.get_context("spawn")
+    connection, worker_connection = context.Pipe()
+    config = SandboxConfig(allowed_directories=[str(tmp_path)])
+    process = context.Process(target=run_worker, args=(worker_connection, config))
+    process.start()
+
+    def run(code):
+        connection.send(code)
+        assert connection.poll(timeout=10), "the worker did not answer"
+        return connection.recv()
+
+    yield run
+    process.kill()
+    process.join()
+
+
+def test_variables_are_kept_between_runs(run_in_worker):
+    run_in_worker("x = 5")
+
+    assert run_in_worker("print(x)") == "5\n"
+
+
+def test_files_in_an_allowed_directory_can_be_used(run_in_worker, tmp_path):
+    path = f"{tmp_path}/a.txt"
+    run_in_worker(f"with open('{path}', 'w') as file:\n    file.write('hi')")
+
+    assert run_in_worker(f"print(open('{path}').read())") == "hi\n"
+
+
+@pytest.mark.parametrize(
+    ("code", "error"),
+    [
+        ("open('/etc/passwd')", "Access to '/etc/passwd' is not allowed"),
+        (REACH_MODULES + "modules['os'].system('ls')", "Action 'os.system' is not allowed"),
+        (REACH_MODULES + "modules['socket'].socket()", "Action 'socket.__new__' is not allowed"),
+    ],
+)
+def test_dangerous_action_is_refused(run_in_worker, code, error):
+    assert run_in_worker(code) == f"PermissionError: {error}\n"
+
+
+def test_environment_variables_are_hidden(run_in_worker):
+    assert run_in_worker(REACH_MODULES + "print(dict(modules['os'].environ))") == "{}\n"

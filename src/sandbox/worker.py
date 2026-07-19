@@ -1,0 +1,32 @@
+"""Entry point of the separate process that runs sandboxed code."""
+
+import contextlib
+import importlib
+import os
+import sys
+from collections.abc import Iterable
+from multiprocessing.connection import Connection
+
+from sandbox.action_guard import ActionGuard
+from sandbox.code_runner import CodeRunner
+from sandbox.config import SandboxConfig
+from sandbox.import_guard import ImportGuard
+from sandbox.path_guard import PathGuard
+
+
+def run_worker(connection: Connection, config: SandboxConfig) -> None:
+    """Receive code, run it, and send back its output, forever."""
+    os.environ.clear()
+    _load_modules(config.authorized_imports)
+    runner = CodeRunner(ImportGuard(config.authorized_imports))
+    guard = ActionGuard(PathGuard(config.allowed_directories))
+    sys.addaudithook(guard.check)
+    while True:
+        connection.send(runner.run(connection.recv()))
+
+
+def _load_modules(authorized_imports: Iterable[str]) -> None:
+    """Import modules early, because the guard later refuses to read their files."""
+    for entry in authorized_imports:
+        with contextlib.suppress(ImportError):
+            importlib.import_module(entry.removesuffix(".*"))
