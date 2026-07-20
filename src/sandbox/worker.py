@@ -3,6 +3,7 @@
 import contextlib
 import importlib
 import os
+import resource
 import sys
 from collections.abc import Iterable
 from multiprocessing.connection import Connection
@@ -16,6 +17,7 @@ from sandbox.path_guard import PathGuard
 
 def run_worker(connection: Connection, config: SandboxConfig) -> None:
     """Receive code, run it, and send back its output, forever."""
+    _limit_memory(config.max_memory_mb)
     os.environ.clear()
     _load_modules(config.authorized_imports)
     runner = CodeRunner(ImportGuard(config.authorized_imports))
@@ -23,6 +25,12 @@ def run_worker(connection: Connection, config: SandboxConfig) -> None:
     sys.addaudithook(guard.check)
     while True:
         connection.send(runner.run(connection.recv()))
+
+
+def _limit_memory(max_memory_mb: int) -> None:
+    """Make the system refuse memory above the limit."""
+    max_bytes = max_memory_mb * 1024 * 1024
+    resource.setrlimit(resource.RLIMIT_AS, (max_bytes, max_bytes))
 
 
 def _load_modules(authorized_imports: Iterable[str]) -> None:

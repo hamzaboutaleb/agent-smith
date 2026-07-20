@@ -31,6 +31,17 @@ def test_sandbox_restarts_without_old_variables_after_a_timeout(sandbox):
     assert sandbox.run("print('alive')") == "alive\n"
 
 
+def test_code_using_too_much_memory_is_refused(sandbox):
+    assert sandbox.run("y = 'a' * 10**10").startswith("MemoryError")
+
+
+def test_variables_are_kept_after_a_memory_error(sandbox):
+    sandbox.run("x = 5")
+    sandbox.run("y = 'a' * 10**10")
+
+    assert sandbox.run("print(x)") == "5\n"
+
+
 def test_close_leaves_no_process_behind():
     sandbox = Sandbox(SandboxConfig())
 
