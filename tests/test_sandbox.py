@@ -5,6 +5,13 @@ import pytest
 from sandbox.config import SandboxConfig
 from sandbox.sandbox import Sandbox
 
+CRASH_THE_PROCESS = """
+import re
+re.enum.sys.setrecursionlimit(10**9)
+def f(): f()
+f()
+"""
+
 
 @pytest.fixture
 def sandbox():
@@ -40,6 +47,11 @@ def test_variables_are_kept_after_a_memory_error(sandbox):
     sandbox.run("y = 'a' * 10**10")
 
     assert sandbox.run("print(x)") == "5\n"
+
+
+def test_sandbox_survives_a_crash_of_the_worker(sandbox):
+    assert sandbox.run(CRASH_THE_PROCESS).startswith("SandboxError")
+    assert sandbox.run("print('alive')") == "alive\n"
 
 
 def test_close_leaves_no_process_behind():

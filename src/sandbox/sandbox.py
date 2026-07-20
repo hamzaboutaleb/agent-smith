@@ -14,14 +14,18 @@ class Sandbox:
         self._start_worker()
 
     def run(self, code: str) -> str:
-        """Return the code's output, or a timeout message if it ran too long."""
+        """Return the code's output, or explain why the worker had to restart."""
         limit = self._config.max_execution_time_seconds
-        self._connection.send(code)
-        if self._connection.poll(limit):
-            return self._connection.recv()
+        try:
+            self._connection.send(code)
+            if self._connection.poll(limit):
+                return self._connection.recv()
+            problem = f"TimeoutError: stopped after {limit} seconds."
+        except (EOFError, ConnectionError):
+            problem = "SandboxError: the process running the code stopped unexpectedly."
         self.close()
         self._start_worker()
-        return f"TimeoutError: stopped after {limit} seconds. All variables were lost.\n"
+        return f"{problem} All variables were lost.\n"
 
     def close(self) -> None:
         self._process.kill()
