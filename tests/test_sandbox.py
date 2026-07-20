@@ -1,0 +1,39 @@
+import multiprocessing
+
+import pytest
+
+from sandbox.config import SandboxConfig
+from sandbox.sandbox import Sandbox
+
+
+@pytest.fixture
+def sandbox():
+    sandbox = Sandbox(SandboxConfig(max_execution_time_seconds=1))
+    yield sandbox
+    sandbox.close()
+
+
+def test_variables_are_kept_between_runs(sandbox):
+    sandbox.run("x = 5")
+
+    assert sandbox.run("print(x)") == "5\n"
+
+
+def test_endless_code_is_stopped(sandbox):
+    assert sandbox.run("while True: pass").startswith("TimeoutError: stopped after 1 seconds")
+
+
+def test_sandbox_restarts_without_old_variables_after_a_timeout(sandbox):
+    sandbox.run("x = 5")
+    sandbox.run("while True: pass")
+
+    assert sandbox.run("print(x)").startswith("NameError")
+    assert sandbox.run("print('alive')") == "alive\n"
+
+
+def test_close_leaves_no_process_behind():
+    sandbox = Sandbox(SandboxConfig())
+
+    sandbox.close()
+
+    assert multiprocessing.active_children() == []
