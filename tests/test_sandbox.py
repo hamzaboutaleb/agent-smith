@@ -77,8 +77,8 @@ def test_exit_signal_reaches_us_and_the_sandbox_still_works(sandbox, code, signa
     assert sandbox.run("print('alive')") == "alive\n"
 
 
-def test_trapped_message_is_only_read_as_text(sandbox):
-    assert sandbox.run(SEND_A_TRAPPED_MESSAGE) == "cposix\ngetpid\n(tR."
+def test_trapped_message_is_refused(sandbox):
+    assert sandbox.run(SEND_A_TRAPPED_MESSAGE).startswith("SandboxError")
 
 
 def test_close_leaves_no_process_behind():

@@ -3,7 +3,8 @@ import multiprocessing
 import pytest
 
 from sandbox.config import SandboxConfig
-from sandbox.text_channel import TextChannel
+from sandbox.message import Message, MessageKind
+from sandbox.message_channel import MessageChannel
 from sandbox.worker import run_worker
 
 REACH_MODULES = "import re\nmodules = re.enum.sys.modules\n"
@@ -17,12 +18,12 @@ def run_in_worker(tmp_path, monkeypatch):
     config = SandboxConfig(allowed_directories=[str(tmp_path)])
     process = context.Process(target=run_worker, args=(worker_connection, config))
     process.start()
-    channel = TextChannel(connection)
+    channel = MessageChannel(connection)
 
     def run(code):
-        channel.send(code)
+        channel.send(Message(kind=MessageKind.CODE, text=code))
         assert channel.wait(seconds=10), "the worker did not answer"
-        return channel.receive()
+        return channel.receive().text
 
     yield run
     process.kill()

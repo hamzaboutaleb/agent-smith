@@ -2,8 +2,11 @@
 
 import multiprocessing
 
+from pydantic import ValidationError
+
 from sandbox.config import SandboxConfig
-from sandbox.text_channel import TextChannel
+from sandbox.message import Message, MessageKind
+from sandbox.message_channel import MessageChannel
 from sandbox.worker import KEYBOARD_INTERRUPT_CODE, SYSTEM_EXIT_CODE, run_worker
 
 EXIT_WAIT_SECONDS = 1
@@ -21,11 +24,11 @@ class Sandbox:
         """Return the code's output, or explain why the worker had to restart."""
         limit = self._config.max_execution_time_seconds
         try:
-            self._channel.send(code)
+            self._channel.send(Message(kind=MessageKind.CODE, text=code))
             if self._channel.wait(limit):
-                return self._channel.receive()
+                return self._channel.receive().text
             problem = f"TimeoutError: stopped after {limit} seconds."
-        except (EOFError, ConnectionError):
+        except (EOFError, ConnectionError, ValidationError):
             problem = "SandboxError: the process running the code stopped unexpectedly."
             self._process.join(timeout=EXIT_WAIT_SECONDS)
         self.close()
@@ -43,7 +46,7 @@ class Sandbox:
     def _start_worker(self) -> None:
         context = multiprocessing.get_context("spawn")
         connection, worker_connection = context.Pipe()
-        self._channel = TextChannel(connection)
+        self._channel = MessageChannel(connection)
         self._process = context.Process(
             target=run_worker, args=(worker_connection, self._config), daemon=True
         )

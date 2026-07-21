@@ -12,8 +12,9 @@ from sandbox.action_guard import ActionGuard
 from sandbox.code_runner import CodeRunner
 from sandbox.config import SandboxConfig
 from sandbox.import_guard import ImportGuard
+from sandbox.message import Message, MessageKind
+from sandbox.message_channel import MessageChannel
 from sandbox.path_guard import PathGuard
-from sandbox.text_channel import TextChannel
 
 SYSTEM_EXIT_CODE = 101
 KEYBOARD_INTERRUPT_CODE = 102
@@ -27,10 +28,11 @@ def run_worker(connection: Connection, config: SandboxConfig) -> None:
     runner = CodeRunner(ImportGuard(config.authorized_imports))
     guard = ActionGuard(PathGuard(config.allowed_directories))
     sys.addaudithook(guard.check)
-    channel = TextChannel(connection)
+    channel = MessageChannel(connection)
     try:
         while True:
-            channel.send(runner.run(channel.receive()))
+            output = runner.run(channel.receive().text)
+            channel.send(Message(kind=MessageKind.OUTPUT, text=output))
     except SystemExit:
         sys.exit(SYSTEM_EXIT_CODE)
     except KeyboardInterrupt:

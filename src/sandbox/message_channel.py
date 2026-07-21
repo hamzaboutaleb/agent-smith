@@ -2,9 +2,11 @@
 
 from multiprocessing.connection import Connection
 
+from sandbox.message import Message
 
-class TextChannel:
-    """Exchanges plain text through a pipe, never Python objects.
+
+class MessageChannel:
+    """Exchanges messages as JSON text, never as Python objects.
 
     Receiving Python objects would let the worker run functions in our process.
     """
@@ -12,11 +14,13 @@ class TextChannel:
     def __init__(self, connection: Connection) -> None:
         self._connection = connection
 
-    def send(self, text: str) -> None:
-        self._connection.send_bytes(text.encode(errors="backslashreplace"))
+    def send(self, message: Message) -> None:
+        valid_text = message.text.encode(errors="backslashreplace").decode()
+        valid_message = message.model_copy(update={"text": valid_text})
+        self._connection.send_bytes(valid_message.model_dump_json().encode())
 
-    def receive(self) -> str:
-        return self._connection.recv_bytes().decode(errors="replace")
+    def receive(self) -> Message:
+        return Message.model_validate_json(self._connection.recv_bytes())
 
     def wait(self, seconds: float) -> bool:
         """Return whether a message arrived before the time ran out."""
