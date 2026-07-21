@@ -12,6 +12,14 @@ def f(): f()
 f()
 """
 
+# If this message were opened as a Python object, it would call getpid() in our process.
+SEND_A_TRAPPED_MESSAGE = r"""
+import operator, re
+process = re.enum.sys.modules['multiprocessing.process'].current_process()
+connection = operator.attrgetter('_args')(process)[0]
+connection.send_bytes(b'cposix\ngetpid\n(tR.')
+"""
+
 
 @pytest.fixture
 def sandbox():
@@ -52,6 +60,10 @@ def test_variables_are_kept_after_a_memory_error(sandbox):
 def test_sandbox_survives_a_crash_of_the_worker(sandbox):
     assert sandbox.run(CRASH_THE_PROCESS).startswith("SandboxError")
     assert sandbox.run("print('alive')") == "alive\n"
+
+
+def test_trapped_message_is_only_read_as_text(sandbox):
+    assert sandbox.run(SEND_A_TRAPPED_MESSAGE) == "cposix\ngetpid\n(tR."
 
 
 def test_close_leaves_no_process_behind():

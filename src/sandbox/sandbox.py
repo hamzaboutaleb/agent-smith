@@ -3,6 +3,7 @@
 import multiprocessing
 
 from sandbox.config import SandboxConfig
+from sandbox.text_channel import TextChannel
 from sandbox.worker import run_worker
 
 
@@ -17,9 +18,9 @@ class Sandbox:
         """Return the code's output, or explain why the worker had to restart."""
         limit = self._config.max_execution_time_seconds
         try:
-            self._connection.send(code)
-            if self._connection.poll(limit):
-                return self._connection.recv()
+            self._channel.send(code)
+            if self._channel.wait(limit):
+                return self._channel.receive()
             problem = f"TimeoutError: stopped after {limit} seconds."
         except (EOFError, ConnectionError):
             problem = "SandboxError: the process running the code stopped unexpectedly."
@@ -30,11 +31,12 @@ class Sandbox:
     def close(self) -> None:
         self._process.kill()
         self._process.join()
-        self._connection.close()
+        self._channel.close()
 
     def _start_worker(self) -> None:
         context = multiprocessing.get_context("spawn")
-        self._connection, worker_connection = context.Pipe()
+        connection, worker_connection = context.Pipe()
+        self._channel = TextChannel(connection)
         self._process = context.Process(
             target=run_worker, args=(worker_connection, self._config), daemon=True
         )

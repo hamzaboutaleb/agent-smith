@@ -13,6 +13,7 @@ from sandbox.code_runner import CodeRunner
 from sandbox.config import SandboxConfig
 from sandbox.import_guard import ImportGuard
 from sandbox.path_guard import PathGuard
+from sandbox.text_channel import TextChannel
 
 
 def run_worker(connection: Connection, config: SandboxConfig) -> None:
@@ -23,8 +24,9 @@ def run_worker(connection: Connection, config: SandboxConfig) -> None:
     runner = CodeRunner(ImportGuard(config.authorized_imports))
     guard = ActionGuard(PathGuard(config.allowed_directories))
     sys.addaudithook(guard.check)
+    channel = TextChannel(connection)
     while True:
-        connection.send(runner.run(connection.recv()))
+        channel.send(runner.run(channel.receive()))
 
 
 def _limit_memory(max_memory_mb: int) -> None:
