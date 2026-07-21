@@ -2,6 +2,7 @@
 
 import contextlib
 import importlib
+import io
 import os
 import resource
 import sys
@@ -31,8 +32,9 @@ def run_worker(connection: Connection, config: SandboxConfig) -> None:
     channel = MessageChannel(connection)
     try:
         while True:
-            output = runner.run(channel.receive().text)
-            channel.send(Message(kind=MessageKind.OUTPUT, text=output))
+            output = io.StringIO()
+            runner.run(channel.receive().text, output)
+            channel.send(Message(kind=MessageKind.OUTPUT, text=output.getvalue()))
     except SystemExit:
         sys.exit(SYSTEM_EXIT_CODE)
     except KeyboardInterrupt:
