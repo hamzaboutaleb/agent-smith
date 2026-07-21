@@ -4,7 +4,10 @@ import multiprocessing
 
 from sandbox.config import SandboxConfig
 from sandbox.text_channel import TextChannel
-from sandbox.worker import run_worker
+from sandbox.worker import KEYBOARD_INTERRUPT_CODE, SYSTEM_EXIT_CODE, run_worker
+
+EXIT_WAIT_SECONDS = 1
+EXIT_SIGNALS = {SYSTEM_EXIT_CODE: SystemExit, KEYBOARD_INTERRUPT_CODE: KeyboardInterrupt}
 
 
 class Sandbox:
@@ -24,8 +27,12 @@ class Sandbox:
             problem = f"TimeoutError: stopped after {limit} seconds."
         except (EOFError, ConnectionError):
             problem = "SandboxError: the process running the code stopped unexpectedly."
+            self._process.join(timeout=EXIT_WAIT_SECONDS)
         self.close()
+        exit_code = self._process.exitcode
         self._start_worker()
+        if exit_code in EXIT_SIGNALS:
+            raise EXIT_SIGNALS[exit_code]
         return f"{problem} All variables were lost.\n"
 
     def close(self) -> None:

@@ -62,6 +62,21 @@ def test_sandbox_survives_a_crash_of_the_worker(sandbox):
     assert sandbox.run("print('alive')") == "alive\n"
 
 
+@pytest.mark.parametrize(
+    ("code", "signal"),
+    [
+        ("raise SystemExit", SystemExit),
+        ("exit()", SystemExit),
+        ("raise KeyboardInterrupt", KeyboardInterrupt),
+    ],
+)
+def test_exit_signal_reaches_us_and_the_sandbox_still_works(sandbox, code, signal):
+    with pytest.raises(signal):
+        sandbox.run(code)
+
+    assert sandbox.run("print('alive')") == "alive\n"
+
+
 def test_trapped_message_is_only_read_as_text(sandbox):
     assert sandbox.run(SEND_A_TRAPPED_MESSAGE) == "cposix\ngetpid\n(tR."
 

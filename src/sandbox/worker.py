@@ -15,6 +15,9 @@ from sandbox.import_guard import ImportGuard
 from sandbox.path_guard import PathGuard
 from sandbox.text_channel import TextChannel
 
+SYSTEM_EXIT_CODE = 101
+KEYBOARD_INTERRUPT_CODE = 102
+
 
 def run_worker(connection: Connection, config: SandboxConfig) -> None:
     """Receive code, run it, and send back its output, forever."""
@@ -25,8 +28,13 @@ def run_worker(connection: Connection, config: SandboxConfig) -> None:
     guard = ActionGuard(PathGuard(config.allowed_directories))
     sys.addaudithook(guard.check)
     channel = TextChannel(connection)
-    while True:
-        channel.send(runner.run(channel.receive()))
+    try:
+        while True:
+            channel.send(runner.run(channel.receive()))
+    except SystemExit:
+        sys.exit(SYSTEM_EXIT_CODE)
+    except KeyboardInterrupt:
+        sys.exit(KEYBOARD_INTERRUPT_CODE)
 
 
 def _limit_memory(max_memory_mb: int) -> None:
