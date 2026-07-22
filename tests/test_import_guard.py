@@ -1,6 +1,6 @@
 import pytest
 
-from sandbox.import_guard import ImportGuard
+from sandbox.import_guard import ImportGuard, add_hidden_helpers
 
 
 @pytest.mark.parametrize(
@@ -18,6 +18,11 @@ def test_is_allowed(authorized, module_name, expected):
     guard = ImportGuard([authorized])
 
     assert guard.is_allowed(module_name) is expected
+
+
+def test_hidden_helpers_are_added_only_for_the_module_that_needs_them():
+    assert add_hidden_helpers(["math"]) == ["math"]
+    assert add_hidden_helpers(["datetime"]) == ["datetime", "_strptime", "time"]
 
 
 def run_with_guard(code, authorized):

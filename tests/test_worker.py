@@ -60,5 +60,16 @@ def test_dangerous_action_is_refused(run_in_worker, code, error):
     assert run_in_worker(code) == f"PermissionError: {error}\n"
 
 
+@pytest.mark.parametrize(
+    ("code", "result"),
+    [
+        ("datetime.strptime('2024-01-02', '%Y-%m-%d').day", "2"),
+        ("datetime(2024, 1, 2).strftime('%d/%m')", "02/01"),
+    ],
+)
+def test_dates_can_be_read_and_written(run_in_worker, code, result):
+    assert run_in_worker(f"from datetime import datetime\nprint({code})") == f"{result}\n"
+
+
 def test_environment_variables_are_hidden(run_in_worker):
     assert run_in_worker(REACH_MODULES + "print(dict(modules['os'].environ))") == "{}\n"

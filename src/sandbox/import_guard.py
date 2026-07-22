@@ -4,6 +4,15 @@ import builtins
 from collections.abc import Iterable
 from types import ModuleType
 
+HIDDEN_HELPERS = {"datetime": ("_strptime", "time")}
+
+
+def add_hidden_helpers(authorized_imports: Iterable[str]) -> list[str]:
+    """Also authorize the modules that Python itself needs behind the scenes."""
+    entries = list(authorized_imports)
+    helpers = [helper for entry in entries for helper in HIDDEN_HELPERS.get(entry, ())]
+    return entries + helpers
+
 
 class ImportGuard:
     """Decides which modules sandboxed code may import."""

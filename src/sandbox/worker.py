@@ -11,7 +11,7 @@ from multiprocessing.connection import Connection
 from sandbox.action_guard import ActionGuard
 from sandbox.code_runner import CodeRunner
 from sandbox.config import SandboxConfig
-from sandbox.import_guard import ImportGuard
+from sandbox.import_guard import ImportGuard, add_hidden_helpers
 from sandbox.message import Message, MessageKind
 from sandbox.message_channel import MessageChannel
 from sandbox.message_writer import MessageWriter
@@ -25,8 +25,9 @@ def run_worker(connection: Connection, config: SandboxConfig) -> None:
     """Receive code, run it, and send back its output, forever."""
     _limit_memory(config.max_memory_mb)
     os.environ.clear()
-    _load_modules(config.authorized_imports)
-    runner = CodeRunner(ImportGuard(config.authorized_imports))
+    authorized_imports = add_hidden_helpers(config.authorized_imports)
+    _load_modules(authorized_imports)
+    runner = CodeRunner(ImportGuard(authorized_imports))
     guard = ActionGuard(PathGuard(config.allowed_directories))
     sys.addaudithook(guard.check)
     channel = MessageChannel(connection)
