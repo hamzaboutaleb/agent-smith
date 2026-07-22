@@ -38,6 +38,18 @@ def test_endless_code_is_stopped(sandbox):
     assert sandbox.run("while True: pass").startswith("TimeoutError: stopped after 1 seconds")
 
 
+def test_output_before_a_timeout_is_kept(sandbox):
+    output = sandbox.run("print('step 1')\nwhile True: pass")
+
+    assert output.startswith("step 1\nTimeoutError")
+
+
+def test_output_before_a_crash_is_kept(sandbox):
+    output = sandbox.run("print('step 1')" + CRASH_THE_PROCESS)
+
+    assert output.startswith("step 1\nSandboxError")
+
+
 def test_sandbox_restarts_without_old_variables_after_a_timeout(sandbox):
     sandbox.run("x = 5")
     sandbox.run("while True: pass")

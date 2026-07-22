@@ -22,8 +22,13 @@ def run_in_worker(tmp_path, monkeypatch):
 
     def run(code):
         channel.send(Message(kind=MessageKind.CODE, text=code))
-        assert channel.wait(seconds=10), "the worker did not answer"
-        return channel.receive().text
+        output = ""
+        while True:
+            assert channel.wait(seconds=10), "the worker did not answer"
+            message = channel.receive()
+            if message.kind is MessageKind.DONE:
+                return output
+            output += message.text
 
     yield run
     process.kill()

@@ -2,7 +2,6 @@
 
 import contextlib
 import importlib
-import io
 import os
 import resource
 import sys
@@ -15,6 +14,7 @@ from sandbox.config import SandboxConfig
 from sandbox.import_guard import ImportGuard
 from sandbox.message import Message, MessageKind
 from sandbox.message_channel import MessageChannel
+from sandbox.message_writer import MessageWriter
 from sandbox.path_guard import PathGuard
 
 SYSTEM_EXIT_CODE = 101
@@ -30,11 +30,11 @@ def run_worker(connection: Connection, config: SandboxConfig) -> None:
     guard = ActionGuard(PathGuard(config.allowed_directories))
     sys.addaudithook(guard.check)
     channel = MessageChannel(connection)
+    output = MessageWriter(channel)
     try:
         while True:
-            output = io.StringIO()
             runner.run(channel.receive().text, output)
-            channel.send(Message(kind=MessageKind.OUTPUT, text=output.getvalue()))
+            channel.send(Message(kind=MessageKind.DONE))
     except SystemExit:
         sys.exit(SYSTEM_EXIT_CODE)
     except KeyboardInterrupt:

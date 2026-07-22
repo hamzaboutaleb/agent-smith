@@ -1,6 +1,9 @@
 """The sandbox used by the rest of the project."""
 
+import io
 import multiprocessing
+import time
+from typing import TextIO
 
 from pydantic import ValidationError
 
@@ -23,10 +26,11 @@ class Sandbox:
     def run(self, code: str) -> str:
         """Return the code's output, or explain why the worker had to restart."""
         limit = self._config.max_execution_time_seconds
+        output = io.StringIO()
         try:
             self._channel.send(Message(kind=MessageKind.CODE, text=code))
-            if self._channel.wait(limit):
-                return self._channel.receive().text
+            if self._copy_output_to(output, limit):
+                return output.getvalue()
             problem = f"TimeoutError: stopped after {limit} seconds."
         except (EOFError, ConnectionError, ValidationError):
             problem = "SandboxError: the process running the code stopped unexpectedly."
@@ -36,12 +40,22 @@ class Sandbox:
         self._start_worker()
         if exit_code in EXIT_SIGNALS:
             raise EXIT_SIGNALS[exit_code]
-        return f"{problem} All variables were lost.\n"
+        return f"{output.getvalue()}{problem} All variables were lost.\n"
 
     def close(self) -> None:
         self._process.kill()
         self._process.join()
         self._channel.close()
+
+    def _copy_output_to(self, output: TextIO, limit: float) -> bool:
+        """Return whether the code finished before the time ran out."""
+        deadline = time.monotonic() + limit
+        while (remaining := deadline - time.monotonic()) > 0 and self._channel.wait(remaining):
+            message = self._channel.receive()
+            if message.kind is MessageKind.DONE:
+                return True
+            output.write(message.text)
+        return False
 
     def _start_worker(self) -> None:
         context = multiprocessing.get_context("spawn")

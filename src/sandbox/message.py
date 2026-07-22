@@ -8,10 +8,11 @@ from pydantic import BaseModel
 class MessageKind(str, Enum):
     CODE = "code"
     OUTPUT = "output"
+    DONE = "done"
 
 
 class Message(BaseModel):
     """One message: what it is, and its text."""
 
     kind: MessageKind
-    text: str
+    text: str = ""
