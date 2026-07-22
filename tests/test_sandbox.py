@@ -50,6 +50,16 @@ def test_output_before_a_crash_is_kept(sandbox):
     assert output.startswith("step 1\nSandboxError")
 
 
+def test_error_after_long_output_is_still_visible():
+    sandbox = Sandbox(SandboxConfig(max_output_characters=100))
+
+    output = sandbox.run("for i in range(1000): print(i)\n1 / 0")
+    sandbox.close()
+
+    assert "characters removed" in output
+    assert output.endswith("ZeroDivisionError: division by zero\n")
+
+
 def test_sandbox_restarts_without_old_variables_after_a_timeout(sandbox):
     sandbox.run("x = 5")
     sandbox.run("while True: pass")

@@ -1,6 +1,5 @@
 """The sandbox used by the rest of the project."""
 
-import io
 import multiprocessing
 import time
 from typing import TextIO
@@ -8,6 +7,7 @@ from typing import TextIO
 from pydantic import ValidationError
 
 from sandbox.config import SandboxConfig
+from sandbox.limited_output import LimitedOutput
 from sandbox.message import Message, MessageKind
 from sandbox.message_channel import MessageChannel
 from sandbox.worker import KEYBOARD_INTERRUPT_CODE, SYSTEM_EXIT_CODE, run_worker
@@ -26,7 +26,7 @@ class Sandbox:
     def run(self, code: str) -> str:
         """Return the code's output, or explain why the worker had to restart."""
         limit = self._config.max_execution_time_seconds
-        output = io.StringIO()
+        output = LimitedOutput(self._config.max_output_characters)
         try:
             self._channel.send(Message(kind=MessageKind.CODE, text=code))
             if self._copy_output_to(output, limit):

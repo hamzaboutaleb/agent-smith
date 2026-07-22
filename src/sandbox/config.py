@@ -23,3 +23,4 @@ class SandboxConfig(BaseModel):
     allowed_directories: list[str] = Field(default_factory=lambda: list(DEFAULT_DIRECTORIES))
     max_execution_time_seconds: int = Field(default=30, gt=0)
     max_memory_mb: int = Field(default=512, gt=0)
+    max_output_characters: int = Field(default=10_000, ge=2)
