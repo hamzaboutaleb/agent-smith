@@ -2,12 +2,13 @@ import multiprocessing
 
 import pytest
 
-from sandbox.config import SandboxConfig
+from sandbox.config import DEFAULT_IMPORTS, SandboxConfig
 from sandbox.message import Message, MessageKind
 from sandbox.message_channel import MessageChannel
 from sandbox.worker import run_worker
 
-REACH_MODULES = "import re\nmodules = re.enum.sys.modules\n"
+# The tests allow `sys` to check that the inner walls hold if the outer one falls.
+REACH_MODULES = "import sys\nmodules = sys.modules\n"
 
 
 @pytest.fixture
@@ -15,7 +16,10 @@ def run_in_worker(tmp_path, monkeypatch):
     monkeypatch.setenv("SECRET_KEY", "do-not-leak")
     context = multiprocessing.get_context("spawn")
     connection, worker_connection = context.Pipe()
-    config = SandboxConfig(allowed_directories=[str(tmp_path)])
+    config = SandboxConfig(
+        allowed_directories=[str(tmp_path)],
+        authorized_imports=[*DEFAULT_IMPORTS, "sys"],
+    )
     process = context.Process(target=run_worker, args=(worker_connection, config))
     process.start()
     channel = MessageChannel(connection)

@@ -2,20 +2,20 @@ import multiprocessing
 
 import pytest
 
-from sandbox.config import SandboxConfig
+from sandbox.config import DEFAULT_IMPORTS, SandboxConfig
 from sandbox.sandbox import Sandbox
 
 CRASH_THE_PROCESS = """
-import re
-re.enum.sys.setrecursionlimit(10**9)
+import sys
+sys.setrecursionlimit(10**9)
 def f(): f()
 f()
 """
 
 # If this message were opened as a Python object, it would call getpid() in our process.
 SEND_A_TRAPPED_MESSAGE = r"""
-import operator, re
-process = re.enum.sys.modules['multiprocessing.process'].current_process()
+import operator, sys
+process = sys.modules['multiprocessing.process'].current_process()
 connection = operator.attrgetter('_args')(process)[0]
 connection.send_bytes(b'cposix\ngetpid\n(tR.')
 """
@@ -23,7 +23,11 @@ connection.send_bytes(b'cposix\ngetpid\n(tR.')
 
 @pytest.fixture
 def sandbox():
-    sandbox = Sandbox(SandboxConfig(max_execution_time_seconds=1))
+    # `sys` is allowed so that tests can check what happens if the outer wall falls.
+    config = SandboxConfig(
+        max_execution_time_seconds=1, authorized_imports=[*DEFAULT_IMPORTS, "sys"]
+    )
+    sandbox = Sandbox(config)
     yield sandbox
     sandbox.close()
 
@@ -107,6 +111,15 @@ def test_exit_signal_reaches_us_and_the_sandbox_still_works(sandbox, code, signa
 
 def test_trapped_message_is_refused(sandbox):
     assert sandbox.run(SEND_A_TRAPPED_MESSAGE).startswith("SandboxError")
+
+
+def test_rules_cannot_be_reached_through_an_authorized_module():
+    sandbox = Sandbox(SandboxConfig())
+
+    output = sandbox.run("import re\nre.enum.sys.modules['sandbox.action_guard']")
+    sandbox.close()
+
+    assert output == "AttributeError: module 're' has no attribute 'enum'\n"
 
 
 def test_close_leaves_no_process_behind():
