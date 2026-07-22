@@ -44,6 +44,12 @@ def test_output_before_a_timeout_is_kept(sandbox):
     assert output.startswith("step 1\nTimeoutError")
 
 
+def test_timeout_message_starts_on_its_own_line(sandbox):
+    output = sandbox.run("print('a', end='')\nwhile True: pass")
+
+    assert output.startswith("a\nTimeoutError")
+
+
 def test_output_before_a_crash_is_kept(sandbox):
     output = sandbox.run("print('step 1')" + CRASH_THE_PROCESS)
 

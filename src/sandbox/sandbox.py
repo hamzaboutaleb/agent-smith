@@ -40,7 +40,7 @@ class Sandbox:
         self._start_worker()
         if exit_code in EXIT_SIGNALS:
             raise EXIT_SIGNALS[exit_code]
-        return f"{output.getvalue()}{problem} All variables were lost.\n"
+        return f"{_end_with_newline(output.getvalue())}{problem} All variables were lost.\n"
 
     def close(self) -> None:
         self._process.kill()
@@ -66,3 +66,10 @@ class Sandbox:
         )
         self._process.start()
         worker_connection.close()
+
+
+def _end_with_newline(text: str) -> str:
+    """Return the text ready to be followed by a new line."""
+    if not text or text.endswith("\n"):
+        return text
+    return text + "\n"
