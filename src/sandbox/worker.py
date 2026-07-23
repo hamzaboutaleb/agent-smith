@@ -27,11 +27,15 @@ def run_worker(connection: Connection, config: SandboxConfig) -> None:
     os.environ.clear()
     authorized_imports = add_hidden_helpers(config.authorized_imports)
     _load_modules(authorized_imports)
-    runner = CodeRunner(ImportGuard(authorized_imports), functions={})
-    guard = ActionGuard(PathGuard(config.allowed_directories))
-    sys.addaudithook(guard.check)
     channel = MessageChannel(connection)
     output = MessageWriter(channel)
+
+    def final_answer(answer: object) -> None:
+        channel.send(Message(kind=MessageKind.FINAL_ANSWER, text=str(answer)))
+
+    runner = CodeRunner(ImportGuard(authorized_imports), {"final_answer": final_answer})
+    guard = ActionGuard(PathGuard(config.allowed_directories))
+    sys.addaudithook(guard.check)
     try:
         while True:
             runner.run(channel.receive().text, output)

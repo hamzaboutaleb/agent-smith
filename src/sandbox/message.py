@@ -8,6 +8,7 @@ from pydantic import BaseModel
 class MessageKind(str, Enum):
     CODE = "code"
     OUTPUT = "output"
+    FINAL_ANSWER = "final_answer"
     DONE = "done"
 
 

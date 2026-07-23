@@ -2,7 +2,7 @@
 
 import multiprocessing
 import time
-from typing import TextIO
+from dataclasses import dataclass
 
 from pydantic import ValidationError
 
@@ -17,6 +17,14 @@ EXIT_WAIT_SECONDS = 1
 EXIT_SIGNALS = {SYSTEM_EXIT_CODE: SystemExit, KEYBOARD_INTERRUPT_CODE: KeyboardInterrupt}
 
 
+@dataclass
+class WorkerReply:
+    """What the worker has sent so far."""
+
+    output: LimitedOutput
+    final_answer: str | None = None
+
+
 class Sandbox:
     """Runs untrusted code in a worker process that can be stopped."""
 
@@ -27,11 +35,13 @@ class Sandbox:
     def run(self, code: str) -> SandboxResult:
         """Run the code, and explain in the output if the worker had to restart."""
         limit = self._config.max_execution_time_seconds
-        output = LimitedOutput(self._config.max_output_characters)
+        reply = WorkerReply(LimitedOutput(self._config.max_output_characters))
         try:
             self._channel.send(Message(kind=MessageKind.CODE, text=code))
-            if self._copy_output_to(output, limit):
-                return SandboxResult(output=output.getvalue())
+            if self._receive(reply, limit):
+                return SandboxResult(
+                    output=reply.output.getvalue(), final_answer=reply.final_answer
+                )
             problem = f"TimeoutError: stopped after {limit} seconds."
         except (EOFError, ConnectionError, ValidationError):
             problem = "SandboxError: the process running the code stopped unexpectedly."
@@ -41,22 +51,28 @@ class Sandbox:
         self._start_worker()
         if exit_code in EXIT_SIGNALS:
             raise EXIT_SIGNALS[exit_code]
-        printed = _end_with_newline(output.getvalue())
-        return SandboxResult(output=f"{printed}{problem} All variables were lost.\n")
+        printed = _end_with_newline(reply.output.getvalue())
+        return SandboxResult(
+            output=f"{printed}{problem} All variables were lost.\n",
+            final_answer=reply.final_answer,
+        )
 
     def close(self) -> None:
         self._process.kill()
         self._process.join()
         self._channel.close()
 
-    def _copy_output_to(self, output: TextIO, limit: float) -> bool:
-        """Return whether the code finished before the time ran out."""
+    def _receive(self, reply: WorkerReply, limit: float) -> bool:
+        """Fill the reply, and return whether the code finished before the time ran out."""
         deadline = time.monotonic() + limit
         while (remaining := deadline - time.monotonic()) > 0 and self._channel.wait(remaining):
             message = self._channel.receive()
             if message.kind is MessageKind.DONE:
                 return True
-            output.write(message.text)
+            if message.kind is MessageKind.FINAL_ANSWER:
+                reply.final_answer = message.text
+            else:
+                reply.output.write(message.text)
         return False
 
     def _start_worker(self) -> None:

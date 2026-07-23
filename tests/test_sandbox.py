@@ -38,6 +38,31 @@ def test_variables_are_kept_between_runs(sandbox):
     assert sandbox.run("print(x)").output == "5\n"
 
 
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        ("print('I am finished!')", None),
+        ("final_answer('def f(): return 1')", "def f(): return 1"),
+        ("final_answer(42)", "42"),
+        ("final_answer('a')\nfinal_answer('b')", "b"),
+    ],
+)
+def test_only_final_answer_gives_the_final_answer(sandbox, code, expected):
+    assert sandbox.run(code).final_answer == expected
+
+
+def test_final_answer_is_not_mixed_with_the_output(sandbox):
+    result = sandbox.run("print('testing')\nfinal_answer('solution')")
+
+    assert result.output == "testing\n"
+
+
+def test_final_answer_is_forgotten_in_the_next_run(sandbox):
+    sandbox.run("final_answer('a')")
+
+    assert sandbox.run("print('b')").final_answer is None
+
+
 def test_endless_code_is_stopped(sandbox):
     assert sandbox.run("while True: pass").output.startswith("TimeoutError: stopped after 1 seconds")
 
