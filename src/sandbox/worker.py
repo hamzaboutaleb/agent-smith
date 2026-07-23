@@ -27,7 +27,7 @@ def run_worker(connection: Connection, config: SandboxConfig) -> None:
     os.environ.clear()
     authorized_imports = add_hidden_helpers(config.authorized_imports)
     _load_modules(authorized_imports)
-    runner = CodeRunner(ImportGuard(authorized_imports))
+    runner = CodeRunner(ImportGuard(authorized_imports), functions={})
     guard = ActionGuard(PathGuard(config.allowed_directories))
     sys.addaudithook(guard.check)
     channel = MessageChannel(connection)

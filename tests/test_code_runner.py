@@ -8,7 +8,7 @@ from sandbox.import_guard import ImportGuard
 
 @pytest.fixture
 def run():
-    runner = CodeRunner(ImportGuard(["random"]))
+    runner = CodeRunner(ImportGuard(["random"]), {"double": lambda number: number * 2})
 
     def run_and_read_output(code):
         output = io.StringIO()
@@ -22,6 +22,16 @@ def test_variables_are_kept_between_runs(run):
     run("x = 5")
 
     assert run("print(x)") == "5\n"
+
+
+def test_given_functions_can_be_called(run):
+    assert run("print(double(4))") == "8\n"
+
+
+def test_overwritten_function_is_back_in_the_next_run(run):
+    run("double = 'oops'")
+
+    assert run("print(double(4))") == "8\n"
 
 
 def test_output_before_an_error_is_kept(run):
