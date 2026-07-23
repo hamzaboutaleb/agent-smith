@@ -35,27 +35,27 @@ def sandbox():
 def test_variables_are_kept_between_runs(sandbox):
     sandbox.run("x = 5")
 
-    assert sandbox.run("print(x)") == "5\n"
+    assert sandbox.run("print(x)").output == "5\n"
 
 
 def test_endless_code_is_stopped(sandbox):
-    assert sandbox.run("while True: pass").startswith("TimeoutError: stopped after 1 seconds")
+    assert sandbox.run("while True: pass").output.startswith("TimeoutError: stopped after 1 seconds")
 
 
 def test_output_before_a_timeout_is_kept(sandbox):
-    output = sandbox.run("print('step 1')\nwhile True: pass")
+    output = sandbox.run("print('step 1')\nwhile True: pass").output
 
     assert output.startswith("step 1\nTimeoutError")
 
 
 def test_timeout_message_starts_on_its_own_line(sandbox):
-    output = sandbox.run("print('a', end='')\nwhile True: pass")
+    output = sandbox.run("print('a', end='')\nwhile True: pass").output
 
     assert output.startswith("a\nTimeoutError")
 
 
 def test_output_before_a_crash_is_kept(sandbox):
-    output = sandbox.run("print('step 1')" + CRASH_THE_PROCESS)
+    output = sandbox.run("print('step 1')" + CRASH_THE_PROCESS).output
 
     assert output.startswith("step 1\nSandboxError")
 
@@ -63,7 +63,7 @@ def test_output_before_a_crash_is_kept(sandbox):
 def test_error_after_long_output_is_still_visible():
     sandbox = Sandbox(SandboxConfig(max_output_characters=100))
 
-    output = sandbox.run("for i in range(1000): print(i)\n1 / 0")
+    output = sandbox.run("for i in range(1000): print(i)\n1 / 0").output
     sandbox.close()
 
     assert "characters removed" in output
@@ -74,24 +74,24 @@ def test_sandbox_restarts_without_old_variables_after_a_timeout(sandbox):
     sandbox.run("x = 5")
     sandbox.run("while True: pass")
 
-    assert sandbox.run("print(x)").startswith("NameError")
-    assert sandbox.run("print('alive')") == "alive\n"
+    assert sandbox.run("print(x)").output.startswith("NameError")
+    assert sandbox.run("print('alive')").output == "alive\n"
 
 
 def test_code_using_too_much_memory_is_refused(sandbox):
-    assert sandbox.run("y = 'a' * 10**10").startswith("MemoryError")
+    assert sandbox.run("y = 'a' * 10**10").output.startswith("MemoryError")
 
 
 def test_variables_are_kept_after_a_memory_error(sandbox):
     sandbox.run("x = 5")
     sandbox.run("y = 'a' * 10**10")
 
-    assert sandbox.run("print(x)") == "5\n"
+    assert sandbox.run("print(x)").output == "5\n"
 
 
 def test_sandbox_survives_a_crash_of_the_worker(sandbox):
-    assert sandbox.run(CRASH_THE_PROCESS).startswith("SandboxError")
-    assert sandbox.run("print('alive')") == "alive\n"
+    assert sandbox.run(CRASH_THE_PROCESS).output.startswith("SandboxError")
+    assert sandbox.run("print('alive')").output == "alive\n"
 
 
 @pytest.mark.parametrize(
@@ -106,17 +106,17 @@ def test_exit_signal_reaches_us_and_the_sandbox_still_works(sandbox, code, signa
     with pytest.raises(signal):
         sandbox.run(code)
 
-    assert sandbox.run("print('alive')") == "alive\n"
+    assert sandbox.run("print('alive')").output == "alive\n"
 
 
 def test_trapped_message_is_refused(sandbox):
-    assert sandbox.run(SEND_A_TRAPPED_MESSAGE).startswith("SandboxError")
+    assert sandbox.run(SEND_A_TRAPPED_MESSAGE).output.startswith("SandboxError")
 
 
 def test_rules_cannot_be_reached_through_an_authorized_module():
     sandbox = Sandbox(SandboxConfig())
 
-    output = sandbox.run("import re\nre.enum.sys.modules['sandbox.action_guard']")
+    output = sandbox.run("import re\nre.enum.sys.modules['sandbox.action_guard']").output
     sandbox.close()
 
     assert output == "AttributeError: module 're' has no attribute 'enum'\n"

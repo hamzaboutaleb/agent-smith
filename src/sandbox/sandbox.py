@@ -10,6 +10,7 @@ from sandbox.config import SandboxConfig
 from sandbox.limited_output import LimitedOutput
 from sandbox.message import Message, MessageKind
 from sandbox.message_channel import MessageChannel
+from sandbox.result import SandboxResult
 from sandbox.worker import KEYBOARD_INTERRUPT_CODE, SYSTEM_EXIT_CODE, run_worker
 
 EXIT_WAIT_SECONDS = 1
@@ -23,14 +24,14 @@ class Sandbox:
         self._config = config
         self._start_worker()
 
-    def run(self, code: str) -> str:
-        """Return the code's output, or explain why the worker had to restart."""
+    def run(self, code: str) -> SandboxResult:
+        """Run the code, and explain in the output if the worker had to restart."""
         limit = self._config.max_execution_time_seconds
         output = LimitedOutput(self._config.max_output_characters)
         try:
             self._channel.send(Message(kind=MessageKind.CODE, text=code))
             if self._copy_output_to(output, limit):
-                return output.getvalue()
+                return SandboxResult(output=output.getvalue())
             problem = f"TimeoutError: stopped after {limit} seconds."
         except (EOFError, ConnectionError, ValidationError):
             problem = "SandboxError: the process running the code stopped unexpectedly."
@@ -40,7 +41,8 @@ class Sandbox:
         self._start_worker()
         if exit_code in EXIT_SIGNALS:
             raise EXIT_SIGNALS[exit_code]
-        return f"{_end_with_newline(output.getvalue())}{problem} All variables were lost.\n"
+        printed = _end_with_newline(output.getvalue())
+        return SandboxResult(output=f"{printed}{problem} All variables were lost.\n")
 
     def close(self) -> None:
         self._process.kill()
