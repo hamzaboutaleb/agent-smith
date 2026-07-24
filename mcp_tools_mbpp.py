@@ -2,12 +2,17 @@
 
 import json
 
+from mcp.server.fastmcp import FastMCP
+
 from sandbox.config import SandboxConfig
 from sandbox.sandbox import Sandbox
 
 PASSED = "passed"
 
+server = FastMCP("mbpp")
 
+
+@server.tool()
 def run_tests(code: str, test_list: list[str]) -> str:
     """Run a solution against assertions. Return JSON with `success` and `output`."""
     sandbox = Sandbox(SandboxConfig())
@@ -37,3 +42,7 @@ def _run_and_get_error(sandbox: Sandbox, code: str) -> str | None:
     """Return the output if the code stopped before its end, or None if it did not."""
     result = sandbox.run(f"{code}\nfinal_answer({PASSED!r})")
     return None if result.final_answer == PASSED else result.output
+
+
+if __name__ == "__main__":
+    server.run()
