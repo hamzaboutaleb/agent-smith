@@ -6,6 +6,11 @@ from contextlib import asynccontextmanager, contextmanager
 from anyio.from_thread import BlockingPortal, start_blocking_portal
 from mcp import ClientSession, StdioServerParameters, Tool
 from mcp.client.stdio import stdio_client
+from mcp.types import TextContent
+
+
+class ToolError(Exception):
+    """A tool could not do what was asked."""
 
 
 class ToolClient:
@@ -17,6 +22,14 @@ class ToolClient:
 
     def list_tools(self) -> list[Tool]:
         return self._portal.call(self._session.list_tools).tools
+
+    def call_tool(self, name: str, arguments: dict[str, object]) -> str:
+        """Run a tool and return its text. Raise ToolError if the tool failed."""
+        result = self._portal.call(self._session.call_tool, name, arguments)
+        text = "\n".join(part.text for part in result.content if isinstance(part, TextContent))
+        if result.isError:
+            raise ToolError(text)
+        return text
 
 
 @contextmanager
