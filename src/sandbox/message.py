@@ -9,6 +9,9 @@ class MessageKind(str, Enum):
     CODE = "code"
     OUTPUT = "output"
     FINAL_ANSWER = "final_answer"
+    TOOL_CALL = "tool_call"
+    TOOL_RESULT = "tool_result"
+    TOOL_ERROR = "tool_error"
     DONE = "done"
 
 

@@ -8,9 +8,7 @@ from mcp import ClientSession, StdioServerParameters, Tool
 from mcp.client.stdio import stdio_client
 from mcp.types import TextContent
 
-
-class ToolError(Exception):
-    """A tool could not do what was asked."""
+from sandbox.errors import ToolError
 
 
 class ToolClient:
