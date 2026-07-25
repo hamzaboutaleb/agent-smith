@@ -20,3 +20,10 @@ class Message(BaseModel):
 
     kind: MessageKind
     text: str = ""
+
+
+class ToolCall(BaseModel):
+    """A request to run a tool."""
+
+    name: str
+    arguments: dict[str, object]

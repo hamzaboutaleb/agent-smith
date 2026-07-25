@@ -7,8 +7,9 @@ from dataclasses import dataclass
 from pydantic import ValidationError
 
 from sandbox.config import SandboxConfig
+from sandbox.errors import ToolError
 from sandbox.limited_output import LimitedOutput
-from sandbox.message import Message, MessageKind
+from sandbox.message import Message, MessageKind, ToolCall
 from sandbox.message_channel import MessageChannel
 from sandbox.result import SandboxResult
 from sandbox.tool_client import ToolClient
@@ -31,6 +32,7 @@ class Sandbox:
 
     def __init__(self, config: SandboxConfig, tool_client: ToolClient | None = None) -> None:
         self._config = config
+        self._tool_client = tool_client
         self._tools = _read_tool_parameters(tool_client) if tool_client else {}
         self._start_worker()
 
@@ -68,11 +70,26 @@ class Sandbox:
             message = self._channel.receive()
             if message.kind is MessageKind.DONE:
                 return True
-            if message.kind is MessageKind.FINAL_ANSWER:
+            if message.kind is MessageKind.TOOL_CALL:
+                started = time.monotonic()
+                self._channel.send(self._answer_tool_call(message.text))
+                deadline += time.monotonic() - started  # tools do not use the code's time
+            elif message.kind is MessageKind.FINAL_ANSWER:
                 reply.final_answer = message.text
             else:
                 reply.output.write(message.text)
         return False
+
+    def _answer_tool_call(self, request: str) -> Message:
+        """Run the requested tool, and return its result or its error as a message."""
+        call = ToolCall.model_validate_json(request)
+        try:
+            if call.name not in self._tools:
+                raise ToolError(f"Unknown tool: {call.name}")
+            result = self._tool_client.call_tool(call.name, call.arguments)
+            return Message(kind=MessageKind.TOOL_RESULT, text=result)
+        except ToolError as error:
+            return Message(kind=MessageKind.TOOL_ERROR, text=str(error))
 
     def _restart(self) -> None:
         """Replace the worker, and raise its exit signal if it left one."""

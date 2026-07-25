@@ -3,8 +3,9 @@
 from collections.abc import AsyncGenerator, Generator
 from contextlib import asynccontextmanager, contextmanager
 
+from anyio import BrokenResourceError, ClosedResourceError
 from anyio.from_thread import BlockingPortal, start_blocking_portal
-from mcp import ClientSession, StdioServerParameters, Tool
+from mcp import ClientSession, McpError, StdioServerParameters, Tool
 from mcp.client.stdio import stdio_client
 from mcp.types import TextContent
 
@@ -23,7 +24,10 @@ class ToolClient:
 
     def call_tool(self, name: str, arguments: dict[str, object]) -> str:
         """Run a tool and return its text. Raise ToolError if the tool failed."""
-        result = self._portal.call(self._session.call_tool, name, arguments)
+        try:
+            result = self._portal.call(self._session.call_tool, name, arguments)
+        except (McpError, BrokenResourceError, ClosedResourceError) as error:
+            raise ToolError(f"The tool server did not answer: {error}") from error
         text = "\n".join(part.text for part in result.content if isinstance(part, TextContent))
         if result.isError:
             raise ToolError(text)
