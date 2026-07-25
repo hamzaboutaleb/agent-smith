@@ -5,7 +5,7 @@ import importlib
 import os
 import resource
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from multiprocessing.connection import Connection
 
 from sandbox.action_guard import ActionGuard
@@ -16,12 +16,15 @@ from sandbox.message import Message, MessageKind
 from sandbox.message_channel import MessageChannel
 from sandbox.message_writer import MessageWriter
 from sandbox.path_guard import PathGuard
+from sandbox.tool_function import build_tool_function
 
 SYSTEM_EXIT_CODE = 101
 KEYBOARD_INTERRUPT_CODE = 102
 
 
-def run_worker(connection: Connection, config: SandboxConfig) -> None:
+def run_worker(
+    connection: Connection, config: SandboxConfig, tools: Mapping[str, list[str]]
+) -> None:
     """Receive code, run it, and send back its output, forever."""
     _limit_memory(config.max_memory_mb)
     os.environ.clear()
@@ -33,7 +36,12 @@ def run_worker(connection: Connection, config: SandboxConfig) -> None:
     def final_answer(answer: object) -> None:
         channel.send(Message(kind=MessageKind.FINAL_ANSWER, text=str(answer)))
 
-    runner = CodeRunner(ImportGuard(authorized_imports), {"final_answer": final_answer})
+    functions = {
+        name: build_tool_function(name, parameters, channel)
+        for name, parameters in tools.items()
+    }
+    functions["final_answer"] = final_answer  # ours wins over a tool with the same name
+    runner = CodeRunner(ImportGuard(authorized_imports), functions)
     guard = ActionGuard(PathGuard(config.allowed_directories))
     sys.addaudithook(guard.check)
     try:

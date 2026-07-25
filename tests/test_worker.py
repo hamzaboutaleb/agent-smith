@@ -20,7 +20,7 @@ def run_in_worker(tmp_path, monkeypatch):
         allowed_directories=[str(tmp_path)],
         authorized_imports=[*DEFAULT_IMPORTS, "sys"],
     )
-    process = context.Process(target=run_worker, args=(worker_connection, config))
+    process = context.Process(target=run_worker, args=(worker_connection, config, {}))
     process.start()
     channel = MessageChannel(connection)
 

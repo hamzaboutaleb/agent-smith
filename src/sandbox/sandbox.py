@@ -11,6 +11,7 @@ from sandbox.limited_output import LimitedOutput
 from sandbox.message import Message, MessageKind
 from sandbox.message_channel import MessageChannel
 from sandbox.result import SandboxResult
+from sandbox.tool_client import ToolClient
 from sandbox.worker import KEYBOARD_INTERRUPT_CODE, SYSTEM_EXIT_CODE, run_worker
 
 EXIT_WAIT_SECONDS = 1
@@ -28,8 +29,9 @@ class WorkerReply:
 class Sandbox:
     """Runs untrusted code in a worker process that can be stopped."""
 
-    def __init__(self, config: SandboxConfig) -> None:
+    def __init__(self, config: SandboxConfig, tool_client: ToolClient | None = None) -> None:
         self._config = config
+        self._tools = _read_tool_parameters(tool_client) if tool_client else {}
         self._start_worker()
 
     def run(self, code: str) -> SandboxResult:
@@ -85,10 +87,18 @@ class Sandbox:
         connection, worker_connection = context.Pipe()
         self._channel = MessageChannel(connection)
         self._process = context.Process(
-            target=run_worker, args=(worker_connection, self._config), daemon=True
+            target=run_worker, args=(worker_connection, self._config, self._tools), daemon=True
         )
         self._process.start()
         worker_connection.close()
+
+
+def _read_tool_parameters(tool_client: ToolClient) -> dict[str, list[str]]:
+    """Return the parameter names of each tool, by tool name."""
+    return {
+        tool.name: list(tool.inputSchema.get("properties", {}))
+        for tool in tool_client.list_tools()
+    }
 
 
 def _end_with_newline(text: str) -> str:
