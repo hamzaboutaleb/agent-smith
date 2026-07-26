@@ -15,6 +15,9 @@ build-backend = "uv_build"
 [tool.uv.build-backend]
 module-name = ["sandbox"]
 
+[project.scripts]
+sandbox = "sandbox.cli:main"
+
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
