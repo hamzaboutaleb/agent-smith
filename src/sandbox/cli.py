@@ -1,20 +1,23 @@
 """Command that lets a person type code and run it in the sandbox."""
 
+import ast
 from codeop import compile_command
 
 from sandbox.config import SandboxConfig
+from sandbox.result import SandboxResult
 from sandbox.sandbox import Sandbox
 
 FIRST_PROMPT = ">>> "
 NEXT_PROMPT = "... "
 EXIT_COMMAND = "exit"
+SHOW_VALUE = "(lambda value: None if value is None else print(repr(value)))"
 
 
 def main() -> None:
     sandbox = Sandbox(SandboxConfig())
     try:
         while (entry := _read_entry()) is not None:
-            print(sandbox.run(entry).output, end="")
+            _show(sandbox.run(_show_value_of(entry)))
     except KeyboardInterrupt:
         print()
     finally:
@@ -40,3 +43,24 @@ def _is_unfinished(code: str) -> bool:
         return compile_command(code) is None
     except (SyntaxError, ValueError, OverflowError):
         return False  # the sandbox will explain the error
+
+
+def _show_value_of(code: str) -> str:
+    """Make a lone expression print its value, like Python's own prompt does."""
+    if not _is_expression(code):
+        return code
+    return f"{SHOW_VALUE}((\n{code}\n))"  # the line breaks keep a comment from hiding "))"
+
+
+def _is_expression(code: str) -> bool:
+    try:
+        ast.parse(code, mode="eval")
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return False
+    return True
+
+
+def _show(result: SandboxResult) -> None:
+    print(result.output, end="")
+    if result.final_answer is not None:
+        print(f"Final answer: {result.final_answer}")
