@@ -1,7 +1,11 @@
 """Command that lets a person type code and run it in the sandbox."""
 
 import ast
+from argparse import ArgumentParser, ArgumentTypeError
 from codeop import compile_command
+from pathlib import Path
+
+from pydantic import ValidationError
 
 from sandbox.config import SandboxConfig
 from sandbox.result import SandboxResult
@@ -14,7 +18,7 @@ SHOW_VALUE = "(lambda value: None if value is None else print(repr(value)))"
 
 
 def main() -> None:
-    sandbox = Sandbox(SandboxConfig())
+    sandbox = Sandbox(_read_config_argument())
     try:
         while (entry := _read_entry()) is not None:
             _show(sandbox.run(_show_value_of(entry)))
@@ -22,6 +26,34 @@ def main() -> None:
         print()
     finally:
         sandbox.close()
+
+
+def _read_config_argument() -> SandboxConfig:
+    parser = ArgumentParser(prog="sandbox", description=__doc__)
+    parser.add_argument(
+        "config",
+        nargs="?",
+        type=_load_config,
+        default=SandboxConfig(),
+        help="JSON file with the sandbox rules (default: the built-in rules)",
+    )
+    return parser.parse_args().config
+
+
+def _load_config(path: str) -> SandboxConfig:
+    try:
+        return SandboxConfig.model_validate_json(Path(path).read_bytes())
+    except OSError as error:
+        raise ArgumentTypeError(f"cannot read {path}: {error.strerror}") from error
+    except ValidationError as error:
+        raise ArgumentTypeError(f"{path} is not valid: {_describe(error)}") from error
+
+
+def _describe(error: ValidationError) -> str:
+    """Return the problems on one line, each with the setting it is about."""
+    return "; ".join(
+        ": ".join([*map(str, problem["loc"]), problem["msg"]]) for problem in error.errors()
+    )
 
 
 def _read_entry() -> str | None:
