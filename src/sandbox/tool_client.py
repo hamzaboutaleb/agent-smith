@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncGenerator, Generator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, contextmanager
+from datetime import timedelta
 
 from anyio import BrokenResourceError, ClosedResourceError
 from anyio.from_thread import BlockingPortal, start_blocking_portal
@@ -11,6 +12,9 @@ from mcp.types import TextContent
 from sandbox.errors import ToolError
 
 Transport = AbstractAsyncContextManager[tuple]  # opens the streams to read from and write to
+
+ANSWER_LIMIT = timedelta(seconds=30)
+TOOL_LIMIT = timedelta(seconds=300)  # running the tests of a big project can take minutes
 
 
 class ToolClient:
@@ -26,7 +30,7 @@ class ToolClient:
     def call_tool(self, name: str, arguments: dict[str, object]) -> str:
         """Run a tool and return its text. Raise ToolError if the tool failed."""
         try:
-            result = self._portal.call(self._session.call_tool, name, arguments)
+            result = self._portal.call(self._session.call_tool, name, arguments, TOOL_LIMIT)
         except (McpError, BrokenResourceError, ClosedResourceError) as error:
             raise ToolError(f"The tool server did not answer: {error}") from error
         text = "\n".join(part.text for part in result.content if isinstance(part, TextContent))
@@ -52,6 +56,6 @@ def connect_to_tools(transport: Transport) -> Generator[ToolClient]:
 @asynccontextmanager
 async def _open_session(transport: Transport) -> AsyncGenerator[ClientSession]:
     async with transport as (reader, writer, *_):
-        async with ClientSession(reader, writer) as session:
+        async with ClientSession(reader, writer, ANSWER_LIMIT) as session:
             await session.initialize()
             yield session
