@@ -1,15 +1,20 @@
 """Command that lets a person type code and run it in the sandbox."""
 
 import ast
-from argparse import ArgumentParser, ArgumentTypeError
+import shlex
+import sys
+from argparse import ArgumentParser, ArgumentTypeError, Namespace
 from codeop import compile_command
+from contextlib import ExitStack, closing
 from pathlib import Path
 
+from mcp import StdioServerParameters
 from pydantic import ValidationError
 
 from sandbox.config import SandboxConfig
 from sandbox.result import SandboxResult
 from sandbox.sandbox import Sandbox
+from sandbox.tool_client import ToolClient, connect_to_tools
 
 FIRST_PROMPT = ">>> "
 NEXT_PROMPT = "... "
@@ -18,17 +23,32 @@ SHOW_VALUE = "(lambda value: None if value is None else print(repr(value)))"
 
 
 def main() -> None:
-    sandbox = Sandbox(_read_config_argument())
+    arguments = _read_arguments()
+    with ExitStack() as cleanup:  # closes the sandbox first, then the tool server
+        tool_client = _connect(arguments.mcp_stdio, cleanup) if arguments.mcp_stdio else None
+        sandbox = cleanup.enter_context(closing(Sandbox(arguments.config, tool_client)))
+        _run_prompt(sandbox)
+
+
+def _run_prompt(sandbox: Sandbox) -> None:
     try:
         while (entry := _read_entry()) is not None:
             _show(sandbox.run(_show_value_of(entry)))
     except KeyboardInterrupt:
         print()
-    finally:
-        sandbox.close()
 
 
-def _read_config_argument() -> SandboxConfig:
+def _connect(server: StdioServerParameters, cleanup: ExitStack) -> ToolClient:
+    """Start the tool server, and show which tools it offers."""
+    try:
+        tool_client = cleanup.enter_context(connect_to_tools(server))
+    except Exception:  # anyio hides the real error inside a group
+        sys.exit(f"sandbox: error: cannot start the tool server: {server.command}")
+    print("Tools:", ", ".join(tool.name for tool in tool_client.list_tools()))
+    return tool_client
+
+
+def _read_arguments() -> Namespace:
     parser = ArgumentParser(prog="sandbox", description=__doc__)
     parser.add_argument(
         "config",
@@ -37,7 +57,21 @@ def _read_config_argument() -> SandboxConfig:
         default=SandboxConfig(),
         help="JSON file with the sandbox rules (default: the built-in rules)",
     )
-    return parser.parse_args().config
+    parser.add_argument(
+        "--mcp-stdio",
+        type=_parse_server_command,
+        metavar="COMMAND",
+        help='command that starts a tool server, such as "python mcp_tools_mbpp.py"',
+    )
+    return parser.parse_args()
+
+
+def _parse_server_command(text: str) -> StdioServerParameters:
+    try:
+        command, *arguments = shlex.split(text)
+    except ValueError as error:  # nothing to run, or a quote is never closed
+        raise ArgumentTypeError(f"not a valid command: {text!r}") from error
+    return StdioServerParameters(command=command, args=arguments)
 
 
 def _load_config(path: str) -> SandboxConfig:
