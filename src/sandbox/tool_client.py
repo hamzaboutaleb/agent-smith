@@ -42,13 +42,19 @@ class ToolClient:
 @contextmanager
 def connect_to_tools(transport: Transport) -> Generator[ToolClient]:
     """Open the connection, and close it when the `with` block ends."""
+    opened = False
     interruption: BaseException | None = None
-    with start_blocking_portal() as portal:
-        with portal.wrap_async_context_manager(_open_session(transport)) as session:
-            try:
-                yield ToolClient(portal, session)
-            except BaseException as error:  # anyio would hide it inside a group
-                interruption = error
+    try:
+        with start_blocking_portal() as portal:
+            with portal.wrap_async_context_manager(_open_session(transport)) as session:
+                opened = True
+                try:
+                    yield ToolClient(portal, session)
+                except BaseException as error:  # anyio would hide it inside a group
+                    interruption = error
+    except Exception:
+        if not opened:
+            raise  # once opened, only closing can fail, and the work is already done
     if interruption:
         raise interruption
 
