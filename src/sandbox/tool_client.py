@@ -1,15 +1,16 @@
 """Connection between the sandbox and an MCP server."""
 
 from collections.abc import AsyncGenerator, Generator
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager, contextmanager
 
 from anyio import BrokenResourceError, ClosedResourceError
 from anyio.from_thread import BlockingPortal, start_blocking_portal
-from mcp import ClientSession, McpError, StdioServerParameters, Tool
-from mcp.client.stdio import stdio_client
+from mcp import ClientSession, McpError, Tool
 from mcp.types import TextContent
 
 from sandbox.errors import ToolError
+
+Transport = AbstractAsyncContextManager[tuple]  # opens the streams to read from and write to
 
 
 class ToolClient:
@@ -35,11 +36,11 @@ class ToolClient:
 
 
 @contextmanager
-def connect_to_tools(server: StdioServerParameters) -> Generator[ToolClient]:
-    """Start the server, and stop it when the `with` block ends."""
+def connect_to_tools(transport: Transport) -> Generator[ToolClient]:
+    """Open the connection, and close it when the `with` block ends."""
     interruption: BaseException | None = None
     with start_blocking_portal() as portal:
-        with portal.wrap_async_context_manager(_open_session(server)) as session:
+        with portal.wrap_async_context_manager(_open_session(transport)) as session:
             try:
                 yield ToolClient(portal, session)
             except BaseException as error:  # anyio would hide it inside a group
@@ -49,8 +50,8 @@ def connect_to_tools(server: StdioServerParameters) -> Generator[ToolClient]:
 
 
 @asynccontextmanager
-async def _open_session(server: StdioServerParameters) -> AsyncGenerator[ClientSession]:
-    async with stdio_client(server) as (reader, writer):
+async def _open_session(transport: Transport) -> AsyncGenerator[ClientSession]:
+    async with transport as (reader, writer, *_):
         async with ClientSession(reader, writer) as session:
             await session.initialize()
             yield session

@@ -9,12 +9,14 @@ from contextlib import ExitStack, closing
 from pathlib import Path
 
 from mcp import StdioServerParameters
+from mcp.client.stdio import stdio_client
+from mcp.client.streamable_http import streamable_http_client
 from pydantic import ValidationError
 
 from sandbox.config import SandboxConfig
 from sandbox.result import SandboxResult
 from sandbox.sandbox import Sandbox
-from sandbox.tool_client import ToolClient, connect_to_tools
+from sandbox.tool_client import ToolClient, Transport, connect_to_tools
 
 FIRST_PROMPT = ">>> "
 NEXT_PROMPT = "... "
@@ -24,8 +26,8 @@ SHOW_VALUE = "(lambda value: None if value is None else print(repr(value)))"
 
 def main() -> None:
     arguments = _read_arguments()
-    with ExitStack() as cleanup:  # closes the sandbox first, then the tool server
-        tool_client = _connect(arguments.mcp_stdio, cleanup) if arguments.mcp_stdio else None
+    with ExitStack() as cleanup:  # closes the sandbox first, then the connection
+        tool_client = _connect(arguments.transport, cleanup) if arguments.transport else None
         sandbox = cleanup.enter_context(closing(Sandbox(arguments.config, tool_client)))
         _run_prompt(sandbox)
 
@@ -38,12 +40,12 @@ def _run_prompt(sandbox: Sandbox) -> None:
         print()
 
 
-def _connect(server: StdioServerParameters, cleanup: ExitStack) -> ToolClient:
-    """Start the tool server, and show which tools it offers."""
+def _connect(transport: Transport, cleanup: ExitStack) -> ToolClient:
+    """Connect to the tool server, and show which tools it offers."""
     try:
-        tool_client = cleanup.enter_context(connect_to_tools(server))
+        tool_client = cleanup.enter_context(connect_to_tools(transport))
     except Exception:  # anyio hides the real error inside a group
-        sys.exit(f"sandbox: error: cannot start the tool server: {server.command}")
+        sys.exit("sandbox: error: cannot connect to the tool server")
     print("Tools:", ", ".join(tool.name for tool in tool_client.list_tools()))
     return tool_client
 
@@ -57,21 +59,31 @@ def _read_arguments() -> Namespace:
         default=SandboxConfig(),
         help="JSON file with the sandbox rules (default: the built-in rules)",
     )
-    parser.add_argument(
+    server = parser.add_mutually_exclusive_group()
+    server.add_argument(
         "--mcp-stdio",
-        type=_parse_server_command,
+        dest="transport",
+        type=_local_transport,
         metavar="COMMAND",
         help='command that starts a tool server, such as "python mcp_tools_mbpp.py"',
+    )
+    server.add_argument(
+        "--mcp-server",
+        dest="transport",
+        type=streamable_http_client,
+        metavar="URL",
+        help="address of a running tool server, such as http://127.0.0.1:8000/mcp",
     )
     return parser.parse_args()
 
 
-def _parse_server_command(text: str) -> StdioServerParameters:
+def _local_transport(text: str) -> Transport:
+    """Read the command that starts a tool server on this computer."""
     try:
         command, *arguments = shlex.split(text)
     except ValueError as error:  # nothing to run, or a quote is never closed
         raise ArgumentTypeError(f"not a valid command: {text!r}") from error
-    return StdioServerParameters(command=command, args=arguments)
+    return stdio_client(StdioServerParameters(command=command, args=arguments))
 
 
 def _load_config(path: str) -> SandboxConfig:
