@@ -37,9 +37,15 @@ class ToolClient:
 @contextmanager
 def connect_to_tools(server: StdioServerParameters) -> Generator[ToolClient]:
     """Start the server, and stop it when the `with` block ends."""
+    interruption: BaseException | None = None
     with start_blocking_portal() as portal:
         with portal.wrap_async_context_manager(_open_session(server)) as session:
-            yield ToolClient(portal, session)
+            try:
+                yield ToolClient(portal, session)
+            except BaseException as error:  # anyio would hide it inside a group
+                interruption = error
+    if interruption:
+        raise interruption
 
 
 @asynccontextmanager
