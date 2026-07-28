@@ -1,16 +1,19 @@
 """Connection between the sandbox and an MCP server."""
 
-from collections.abc import AsyncGenerator, Generator
+from collections.abc import AsyncGenerator, Awaitable, Callable, Generator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, contextmanager
 from datetime import timedelta
+from typing import TypeVar
 
 from anyio import BrokenResourceError, ClosedResourceError
 from anyio.from_thread import BlockingPortal, start_blocking_portal
 from mcp import ClientSession, McpError, Tool
-from mcp.types import TextContent
+from mcp.types import Resource, TextContent, TextResourceContents
+from pydantic import AnyUrl, ValidationError
 
 from sandbox.errors import ToolError
 
+Answer = TypeVar("Answer")
 Transport = AbstractAsyncContextManager[tuple]  # opens the streams to read from and write to
 
 ANSWER_LIMIT = timedelta(seconds=30)
@@ -25,18 +28,39 @@ class ToolClient:
         self._session = session
 
     def list_tools(self) -> list[Tool]:
-        return self._portal.call(self._session.list_tools).tools
+        return self._ask(self._session.list_tools).tools
 
     def call_tool(self, name: str, arguments: dict[str, object]) -> str:
         """Run a tool and return its text. Raise ToolError if the tool failed."""
-        try:
-            result = self._portal.call(self._session.call_tool, name, arguments, TOOL_LIMIT)
-        except (McpError, BrokenResourceError, ClosedResourceError) as error:
-            raise ToolError(f"The tool server did not answer: {error}") from error
+        result = self._ask(self._session.call_tool, name, arguments, TOOL_LIMIT)
         text = "\n".join(part.text for part in result.content if isinstance(part, TextContent))
         if result.isError:
             raise ToolError(text)
         return text
+
+    def list_resources(self) -> list[Resource]:
+        """Return the documents the server offers, if it has any."""
+        if not self._session.get_server_capabilities().resources:
+            return []
+        return self._ask(self._session.list_resources).resources
+
+    def read_resource(self, uri: str) -> str:
+        """Return the text of a document. Raise ToolError if it cannot be read."""
+        try:
+            address = AnyUrl(uri)
+        except ValidationError as error:
+            raise ToolError(f"Not a valid resource address: {uri}") from error
+        parts = self._ask(self._session.read_resource, address).contents
+        if not all(isinstance(part, TextResourceContents) for part in parts):
+            raise ToolError(f"This resource is not text: {uri}")
+        return "\n".join(part.text for part in parts)
+
+    def _ask(self, request: Callable[..., Awaitable[Answer]], *arguments: object) -> Answer:
+        """Send a request to the server, and wait for its answer."""
+        try:
+            return self._portal.call(request, *arguments)
+        except (McpError, BrokenResourceError, ClosedResourceError) as error:
+            raise ToolError(f"Problem with the tool server: {error}") from error
 
 
 @contextmanager
