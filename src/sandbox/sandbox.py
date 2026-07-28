@@ -105,11 +105,12 @@ class Sandbox:
             raise EXIT_SIGNALS[exit_code]
 
     def _start_worker(self) -> None:
+        functions = {READ_RESOURCE: ["uri"], **self._tools} if self._tool_client else {}
         context = multiprocessing.get_context("spawn")
         connection, worker_connection = context.Pipe()
         self._channel = MessageChannel(connection)
         self._process = context.Process(
-            target=run_worker, args=(worker_connection, self._config, self._tools), daemon=True
+            target=run_worker, args=(worker_connection, self._config, functions), daemon=True
         )
         self._process.start()
         worker_connection.close()
