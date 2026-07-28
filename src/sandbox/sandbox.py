@@ -16,6 +16,7 @@ from sandbox.tool_client import ToolClient
 from sandbox.worker import KEYBOARD_INTERRUPT_CODE, SYSTEM_EXIT_CODE, run_worker
 
 EXIT_WAIT_SECONDS = 1
+READ_RESOURCE = "read_resource"
 EXIT_SIGNALS = {SYSTEM_EXIT_CODE: SystemExit, KEYBOARD_INTERRUPT_CODE: KeyboardInterrupt}
 
 
@@ -84,12 +85,16 @@ class Sandbox:
         """Run the requested tool, and return its result or its error as a message."""
         call = ToolCall.model_validate_json(request)
         try:
-            if call.name not in self._tools:
-                raise ToolError(f"Unknown tool: {call.name}")
-            result = self._tool_client.call_tool(call.name, call.arguments)
-            return Message(kind=MessageKind.TOOL_RESULT, text=result)
+            return Message(kind=MessageKind.TOOL_RESULT, text=self._use_server(call))
         except ToolError as error:
             return Message(kind=MessageKind.TOOL_ERROR, text=str(error))
+
+    def _use_server(self, call: ToolCall) -> str:
+        if call.name in self._tools:
+            return self._tool_client.call_tool(call.name, call.arguments)
+        if call.name == READ_RESOURCE and self._tool_client:
+            return self._tool_client.read_resource(str(call.arguments.get("uri", "")))
+        raise ToolError(f"Unknown tool: {call.name}")
 
     def _restart(self) -> None:
         """Replace the worker, and raise its exit signal if it left one."""
