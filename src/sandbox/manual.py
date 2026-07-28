@@ -4,6 +4,7 @@ from inspect import cleandoc
 from textwrap import indent
 
 from mcp import Tool
+from mcp.types import Resource
 
 from sandbox.config import SandboxConfig
 
@@ -18,14 +19,20 @@ PYTHON_TYPES = {
 INTRODUCTION = """\
 Your code runs in a Python sandbox. Variables are kept between runs.
 Use print() to see a value."""
+READ_RESOURCE = """\
+read_resource(uri: str) -> str
+    Return the text of one of these documents:"""
 FINAL_ANSWER = """\
 final_answer(answer: str)
     Give your final solution and finish the task."""
 
 
-def build_manual(config: SandboxConfig, tools: list[Tool]) -> str:
+def build_manual(config: SandboxConfig, tools: list[Tool], resources: list[Resource]) -> str:
     """Describe the sandbox's rules and functions for the LLM."""
-    functions = [_describe_tool(tool) for tool in tools] + [FINAL_ANSWER]
+    functions = [_describe_tool(tool) for tool in tools]
+    if resources:
+        functions.append(_describe_resources(resources))
+    functions.append(FINAL_ANSWER)
     return "\n\n".join(
         [INTRODUCTION, _describe_limits(config), "Functions you can call:", *functions]
     )
@@ -55,3 +62,8 @@ def _describe_tool(tool: Tool) -> str:
 def _describe_parameter(name: str, schema: dict, is_required: bool) -> str:
     description = f"{name}: {PYTHON_TYPES.get(schema.get('type'), 'object')}"
     return description if is_required else f"{description} = {schema.get('default')!r}"
+
+
+def _describe_resources(resources: list[Resource]) -> str:
+    documents = [f"    - {item.uri}: {item.description or item.name}" for item in resources]
+    return "\n".join([READ_RESOURCE, *documents])
