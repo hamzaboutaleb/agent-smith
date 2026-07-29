@@ -8,7 +8,7 @@ from typing import TypeVar
 from anyio import BrokenResourceError, ClosedResourceError
 from anyio.from_thread import BlockingPortal, start_blocking_portal
 from mcp import ClientSession, McpError, Tool
-from mcp.types import Resource, TextContent, TextResourceContents
+from mcp.types import Prompt, Resource, TextContent, TextResourceContents
 from pydantic import AnyUrl, ValidationError
 
 from sandbox.errors import ToolError
@@ -54,6 +54,12 @@ class ToolClient:
         if not all(isinstance(part, TextResourceContents) for part in parts):
             raise ToolError(f"This resource is not text: {uri}")
         return "\n".join(part.text for part in parts)
+
+    def list_prompts(self) -> list[Prompt]:
+        """Return the prompts the server offers, if it has any."""
+        if not self._session.get_server_capabilities().prompts:
+            return []
+        return self._ask(self._session.list_prompts).prompts
 
     def get_prompt(self, name: str, arguments: dict[str, str]) -> str:
         """Return the text of a prompt, filled in with the arguments."""
