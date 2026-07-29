@@ -4,7 +4,7 @@ from inspect import cleandoc
 from textwrap import indent
 
 from mcp import Tool
-from mcp.types import Resource
+from mcp.types import Prompt, Resource
 
 from sandbox.config import SandboxConfig
 
@@ -22,16 +22,23 @@ Use print() to see a value."""
 READ_RESOURCE = """\
 read_resource(uri: str) -> str
     Return the text of one of these documents:"""
+GET_PROMPT = """\
+get_prompt(name: str, arguments: dict = {}) -> str
+    Return the text of one of these prompts:"""
 FINAL_ANSWER = """\
 final_answer(answer: str)
     Give your final solution and finish the task."""
 
 
-def build_manual(config: SandboxConfig, tools: list[Tool], resources: list[Resource]) -> str:
+def build_manual(
+    config: SandboxConfig, tools: list[Tool], resources: list[Resource], prompts: list[Prompt]
+) -> str:
     """Describe the sandbox's rules and functions for the LLM."""
     functions = [_describe_tool(tool) for tool in tools]
     if resources:
         functions.append(_describe_resources(resources))
+    if prompts:
+        functions.append(_describe_prompts(prompts))
     functions.append(FINAL_ANSWER)
     return "\n\n".join(
         [INTRODUCTION, _describe_limits(config), "Functions you can call:", *functions]
@@ -67,3 +74,13 @@ def _describe_parameter(name: str, schema: dict, is_required: bool) -> str:
 def _describe_resources(resources: list[Resource]) -> str:
     documents = [f"    - {item.uri}: {item.description or item.name}" for item in resources]
     return "\n".join([READ_RESOURCE, *documents])
+
+
+def _describe_prompts(prompts: list[Prompt]) -> str:
+    return "\n".join([GET_PROMPT, *(f"    - {_describe_prompt(prompt)}" for prompt in prompts)])
+
+
+def _describe_prompt(prompt: Prompt) -> str:
+    blanks = ", ".join(argument.name for argument in prompt.arguments or [])
+    call = f"{prompt.name}({blanks})"
+    return f"{call}: {prompt.description}" if prompt.description else call
