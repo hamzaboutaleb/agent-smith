@@ -55,6 +55,12 @@ class ToolClient:
             raise ToolError(f"This resource is not text: {uri}")
         return "\n".join(part.text for part in parts)
 
+    def get_prompt(self, name: str, arguments: dict[str, str]) -> str:
+        """Return the text of a prompt, filled in with the arguments."""
+        messages = self._ask(self._session.get_prompt, name, arguments).messages
+        parts = [message.content for message in messages]
+        return "\n".join(part.text for part in parts if isinstance(part, TextContent))
+
     def _ask(self, request: Callable[..., Awaitable[Answer]], *arguments: object) -> Answer:
         """Send a request to the server, and wait for its answer."""
         try:
