@@ -18,6 +18,7 @@ from sandbox.worker import KEYBOARD_INTERRUPT_CODE, SYSTEM_EXIT_CODE, run_worker
 EXIT_WAIT_SECONDS = 1
 READ_RESOURCE = "read_resource"
 GET_PROMPT = "get_prompt"
+SERVER_FUNCTIONS = {READ_RESOURCE: ["uri"], GET_PROMPT: ["name", "arguments"]}
 EXIT_SIGNALS = {SYSTEM_EXIT_CODE: SystemExit, KEYBOARD_INTERRUPT_CODE: KeyboardInterrupt}
 
 
@@ -115,7 +116,7 @@ class Sandbox:
             raise EXIT_SIGNALS[exit_code]
 
     def _start_worker(self) -> None:
-        functions = {READ_RESOURCE: ["uri"], **self._tools} if self._tool_client else {}
+        functions = {**SERVER_FUNCTIONS, **self._tools} if self._tool_client else {}
         context = multiprocessing.get_context("spawn")
         connection, worker_connection = context.Pipe()
         self._channel = MessageChannel(connection)
