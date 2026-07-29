@@ -17,6 +17,7 @@ from sandbox.worker import KEYBOARD_INTERRUPT_CODE, SYSTEM_EXIT_CODE, run_worker
 
 EXIT_WAIT_SECONDS = 1
 READ_RESOURCE = "read_resource"
+GET_PROMPT = "get_prompt"
 EXIT_SIGNALS = {SYSTEM_EXIT_CODE: SystemExit, KEYBOARD_INTERRUPT_CODE: KeyboardInterrupt}
 
 
@@ -94,7 +95,16 @@ class Sandbox:
             return self._tool_client.call_tool(call.name, call.arguments)
         if call.name == READ_RESOURCE and self._tool_client:
             return self._tool_client.read_resource(str(call.arguments.get("uri", "")))
+        if call.name == GET_PROMPT and self._tool_client:
+            return self._get_prompt(call.arguments)
         raise ToolError(f"Unknown tool: {call.name}")
+
+    def _get_prompt(self, request: dict[str, object]) -> str:
+        values = request.get("arguments", {})
+        if not isinstance(values, dict):
+            raise ToolError("The arguments of a prompt must be a dictionary")
+        texts = {name: str(value) for name, value in values.items()}
+        return self._tool_client.get_prompt(str(request.get("name", "")), texts)
 
     def _restart(self) -> None:
         """Replace the worker, and raise its exit signal if it left one."""
