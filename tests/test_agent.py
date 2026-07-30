@@ -1,0 +1,48 @@
+import pytest
+
+from agent.agent import NO_CODE, Agent
+from sandbox.config import SandboxConfig
+from sandbox.sandbox import Sandbox
+
+CALCULATE = "I will calculate it.\n```python\nprint(17 * 23)\n```"
+ANSWER = "Now I know it.\n```python\nfinal_answer('391')\n```"
+
+
+class FakeLLM:
+    """Gives prepared replies, and remembers the last message it received."""
+
+    def __init__(self, replies):
+        self._replies = iter(replies)
+        self.received = []
+
+    def complete(self, messages):
+        self.received.append(messages[-1].content)
+        return next(self._replies)
+
+
+@pytest.fixture
+def sandbox():
+    sandbox = Sandbox(SandboxConfig())
+    yield sandbox
+    sandbox.close()
+
+
+def test_llm_sees_the_result_of_its_code_and_then_answers(sandbox):
+    llm = FakeLLM([CALCULATE, ANSWER])
+
+    assert Agent(llm, sandbox).solve("What is 17 * 23?", max_steps=5) == "391"
+    assert llm.received == ["What is 17 * 23?", "391\n"]
+
+
+def test_llm_is_told_when_it_sent_no_code(sandbox):
+    llm = FakeLLM(["The answer is 391.", ANSWER])
+
+    assert Agent(llm, sandbox).solve("What is 17 * 23?", max_steps=5) == "391"
+    assert llm.received[-1] == NO_CODE
+
+
+def test_agent_gives_up_after_the_last_step(sandbox):
+    llm = FakeLLM([CALCULATE] * 3)
+
+    assert Agent(llm, sandbox).solve("What is 17 * 23?", max_steps=3) is None
+    assert len(llm.received) == 3
