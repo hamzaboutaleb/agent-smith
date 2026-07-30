@@ -6,6 +6,7 @@ from sandbox.result import SandboxResult
 from sandbox.sandbox import Sandbox
 
 NO_CODE = "No code was found in your reply. Write it between ```python and ```."
+NO_OUTPUT = "Your code ran without errors, but it printed nothing. Use print() to see a value."
 EXIT_CALLED = "Your code called exit(). All variables were lost. Call final_answer() to finish."
 
 
@@ -25,7 +26,7 @@ class Agent:
             if result.final_answer is not None:
                 return result.final_answer
             messages.append(ChatMessage(role="assistant", content=reply))
-            messages.append(ChatMessage(role="user", content=result.output))
+            messages.append(ChatMessage(role="user", content=result.output or NO_OUTPUT))
         return None
 
     def _run(self, reply: str) -> SandboxResult:
