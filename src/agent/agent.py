@@ -2,9 +2,11 @@
 
 from agent.code_extractor import extract_code
 from agent.llm import LLM, ChatMessage
+from sandbox.result import SandboxResult
 from sandbox.sandbox import Sandbox
 
 NO_CODE = "No code was found in your reply. Write it between ```python and ```."
+EXIT_CALLED = "Your code called exit(). All variables were lost. Call final_answer() to finish."
 
 
 class Agent:
@@ -19,14 +21,19 @@ class Agent:
         messages = [ChatMessage(role="user", content=task)]
         for _ in range(max_steps):
             reply = self._llm.complete(messages)
-            code = extract_code(reply)
-            if code is None:
-                observation = NO_CODE
-            else:
-                result = self._sandbox.run(code)
-                if result.final_answer is not None:
-                    return result.final_answer
-                observation = result.output
+            result = self._run(reply)
+            if result.final_answer is not None:
+                return result.final_answer
             messages.append(ChatMessage(role="assistant", content=reply))
-            messages.append(ChatMessage(role="user", content=observation))
+            messages.append(ChatMessage(role="user", content=result.output))
         return None
+
+    def _run(self, reply: str) -> SandboxResult:
+        """Run the code of the reply, and explain in the output if that was not possible."""
+        code = extract_code(reply)
+        if code is None:
+            return SandboxResult(output=NO_CODE)
+        try:
+            return self._sandbox.run(code)
+        except SystemExit:
+            return SandboxResult(output=EXIT_CALLED)

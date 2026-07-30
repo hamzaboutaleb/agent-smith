@@ -1,6 +1,6 @@
 import pytest
 
-from agent.agent import NO_CODE, Agent
+from agent.agent import EXIT_CALLED, NO_CODE, Agent
 from sandbox.config import SandboxConfig
 from sandbox.sandbox import Sandbox
 
@@ -39,6 +39,13 @@ def test_llm_is_told_when_it_sent_no_code(sandbox):
 
     assert Agent(llm, sandbox).solve("What is 17 * 23?", max_steps=5) == "391"
     assert llm.received[-1] == NO_CODE
+
+
+def test_exit_does_not_stop_the_agent(sandbox):
+    llm = FakeLLM(["```python\nexit()\n```", ANSWER])
+
+    assert Agent(llm, sandbox).solve("What is 17 * 23?", max_steps=5) == "391"
+    assert llm.received[-1] == EXIT_CALLED
 
 
 def test_agent_gives_up_after_the_last_step(sandbox):
