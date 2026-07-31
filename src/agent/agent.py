@@ -13,13 +13,17 @@ EXIT_CALLED = "Your code called exit(). All variables were lost. Call final_answ
 class Agent:
     """Solves a task by letting an LLM write code and see its result."""
 
-    def __init__(self, llm: LLM, sandbox: Sandbox) -> None:
+    def __init__(self, llm: LLM, sandbox: Sandbox, system_prompt: str) -> None:
         self._llm = llm
         self._sandbox = sandbox
+        self._system_prompt = system_prompt
 
     def solve(self, task: str, max_steps: int) -> str | None:
         """Return the final answer, or None if there is none after the last step."""
-        messages = [ChatMessage(role="user", content=task)]
+        messages = [
+            ChatMessage(role="system", content=self._system_prompt),
+            ChatMessage(role="user", content=task),
+        ]
         for _ in range(max_steps):
             reply = self._llm.complete(messages)
             result = self._run(reply)

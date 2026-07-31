@@ -1,21 +1,24 @@
 import pytest
 
 from agent.agent import EXIT_CALLED, NO_CODE, NO_OUTPUT, Agent
+from agent.llm import ChatMessage
 from sandbox.config import SandboxConfig
 from sandbox.sandbox import Sandbox
 
+RULES = "Answer with code."
 CALCULATE = "I will calculate it.\n```python\nprint(17 * 23)\n```"
 ANSWER = "Now I know it.\n```python\nfinal_answer('391')\n```"
 
 
 class FakeLLM:
-    """Gives prepared replies, and remembers the last message it received."""
+    """Gives prepared replies, and remembers the first and the newest messages."""
 
     def __init__(self, replies):
         self._replies = iter(replies)
         self.received = []
 
     def complete(self, messages):
+        self.first_message = messages[0]
         self.received.append(messages[-1].content)
         return next(self._replies)
 
@@ -30,21 +33,29 @@ def sandbox():
 def test_llm_sees_the_result_of_its_code_and_then_answers(sandbox):
     llm = FakeLLM([CALCULATE, ANSWER])
 
-    assert Agent(llm, sandbox).solve("What is 17 * 23?", max_steps=5) == "391"
+    assert Agent(llm, sandbox, RULES).solve("What is 17 * 23?", max_steps=5) == "391"
     assert llm.received == ["What is 17 * 23?", "391\n"]
+
+
+def test_conversation_starts_with_the_rules(sandbox):
+    llm = FakeLLM([ANSWER])
+
+    Agent(llm, sandbox, RULES).solve("What is 17 * 23?", max_steps=1)
+
+    assert llm.first_message == ChatMessage(role="system", content=RULES)
 
 
 def test_llm_is_told_when_it_sent_no_code(sandbox):
     llm = FakeLLM(["The answer is 391.", ANSWER])
 
-    assert Agent(llm, sandbox).solve("What is 17 * 23?", max_steps=5) == "391"
+    assert Agent(llm, sandbox, RULES).solve("What is 17 * 23?", max_steps=5) == "391"
     assert llm.received[-1] == NO_CODE
 
 
 def test_llm_is_told_when_its_code_printed_nothing(sandbox):
     llm = FakeLLM(["```python\nx = 5\n```", ANSWER])
 
-    Agent(llm, sandbox).solve("What is 17 * 23?", max_steps=5)
+    Agent(llm, sandbox, RULES).solve("What is 17 * 23?", max_steps=5)
 
     assert llm.received[-1] == NO_OUTPUT
 
@@ -52,12 +63,12 @@ def test_llm_is_told_when_its_code_printed_nothing(sandbox):
 def test_exit_does_not_stop_the_agent(sandbox):
     llm = FakeLLM(["```python\nexit()\n```", ANSWER])
 
-    assert Agent(llm, sandbox).solve("What is 17 * 23?", max_steps=5) == "391"
+    assert Agent(llm, sandbox, RULES).solve("What is 17 * 23?", max_steps=5) == "391"
     assert llm.received[-1] == EXIT_CALLED
 
 
 def test_agent_gives_up_after_the_last_step(sandbox):
     llm = FakeLLM([CALCULATE] * 3)
 
-    assert Agent(llm, sandbox).solve("What is 17 * 23?", max_steps=3) is None
+    assert Agent(llm, sandbox, RULES).solve("What is 17 * 23?", max_steps=3) is None
     assert len(llm.received) == 3
