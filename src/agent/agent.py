@@ -30,7 +30,8 @@ class Agent:
             if result.final_answer is not None:
                 return result.final_answer
             messages.append(ChatMessage(role="assistant", content=reply))
-            messages.append(ChatMessage(role="user", content=result.output or NO_OUTPUT))
+            observation = f"Observation: {result.output or NO_OUTPUT}"
+            messages.append(ChatMessage(role="user", content=observation))
         return None
 
     def _run(self, reply: str) -> SandboxResult:

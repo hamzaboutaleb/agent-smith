@@ -34,7 +34,7 @@ def test_llm_sees_the_result_of_its_code_and_then_answers(sandbox):
     llm = FakeLLM([CALCULATE, ANSWER])
 
     assert Agent(llm, sandbox, RULES).solve("What is 17 * 23?", max_steps=5) == "391"
-    assert llm.received == ["What is 17 * 23?", "391\n"]
+    assert llm.received == ["What is 17 * 23?", "Observation: 391\n"]
 
 
 def test_conversation_starts_with_the_rules(sandbox):
@@ -49,7 +49,7 @@ def test_llm_is_told_when_it_sent_no_code(sandbox):
     llm = FakeLLM(["The answer is 391.", ANSWER])
 
     assert Agent(llm, sandbox, RULES).solve("What is 17 * 23?", max_steps=5) == "391"
-    assert llm.received[-1] == NO_CODE
+    assert llm.received[-1] == f"Observation: {NO_CODE}"
 
 
 def test_llm_is_told_when_its_code_printed_nothing(sandbox):
@@ -57,14 +57,14 @@ def test_llm_is_told_when_its_code_printed_nothing(sandbox):
 
     Agent(llm, sandbox, RULES).solve("What is 17 * 23?", max_steps=5)
 
-    assert llm.received[-1] == NO_OUTPUT
+    assert llm.received[-1] == f"Observation: {NO_OUTPUT}"
 
 
 def test_exit_does_not_stop_the_agent(sandbox):
     llm = FakeLLM(["```python\nexit()\n```", ANSWER])
 
     assert Agent(llm, sandbox, RULES).solve("What is 17 * 23?", max_steps=5) == "391"
-    assert llm.received[-1] == EXIT_CALLED
+    assert llm.received[-1] == f"Observation: {EXIT_CALLED}"
 
 
 def test_agent_gives_up_after_the_last_step(sandbox):
