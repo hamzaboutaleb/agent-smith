@@ -33,8 +33,22 @@ def sandbox():
 def test_llm_sees_the_result_of_its_code_and_then_answers(sandbox):
     llm = FakeLLM([CALCULATE, ANSWER])
 
-    assert Agent(llm, sandbox, RULES).solve("What is 17 * 23?", max_steps=5) == "391"
+    result = Agent(llm, sandbox, RULES).solve("What is 17 * 23?", max_steps=5)
+
+    assert result.final_answer == "391"
     assert llm.received == ["What is 17 * 23?", "Observation: 391\n"]
+
+
+def test_every_step_is_written_down(sandbox):
+    llm = FakeLLM([CALCULATE, ANSWER])
+
+    first, second = Agent(llm, sandbox, RULES).solve("What is 17 * 23?", max_steps=5).steps
+
+    assert (first.step, second.step) == (1, 2)
+    assert (first.input_tokens, first.output_tokens) == (10, 5)
+    assert first.llm_output == CALCULATE
+    assert first.sandbox_input == "print(17 * 23)\n"
+    assert first.sandbox_output == "391\n"
 
 
 def test_conversation_starts_with_the_rules(sandbox):
@@ -48,7 +62,9 @@ def test_conversation_starts_with_the_rules(sandbox):
 def test_llm_is_told_when_it_sent_no_code(sandbox):
     llm = FakeLLM(["The answer is 391.", ANSWER])
 
-    assert Agent(llm, sandbox, RULES).solve("What is 17 * 23?", max_steps=5) == "391"
+    result = Agent(llm, sandbox, RULES).solve("What is 17 * 23?", max_steps=5)
+
+    assert result.final_answer == "391"
     assert llm.received[-1] == f"Observation: {NO_CODE}"
 
 
@@ -63,12 +79,16 @@ def test_llm_is_told_when_its_code_printed_nothing(sandbox):
 def test_exit_does_not_stop_the_agent(sandbox):
     llm = FakeLLM(["```python\nexit()\n```", ANSWER])
 
-    assert Agent(llm, sandbox, RULES).solve("What is 17 * 23?", max_steps=5) == "391"
+    result = Agent(llm, sandbox, RULES).solve("What is 17 * 23?", max_steps=5)
+
+    assert result.final_answer == "391"
     assert llm.received[-1] == f"Observation: {EXIT_CALLED}"
 
 
 def test_agent_gives_up_after_the_last_step(sandbox):
     llm = FakeLLM([CALCULATE] * 3)
 
-    assert Agent(llm, sandbox, RULES).solve("What is 17 * 23?", max_steps=3) is None
+    result = Agent(llm, sandbox, RULES).solve("What is 17 * 23?", max_steps=3)
+
+    assert result.final_answer is None
     assert len(llm.received) == 3

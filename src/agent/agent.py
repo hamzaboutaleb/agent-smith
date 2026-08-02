@@ -1,13 +1,25 @@
 """The loop between the LLM and the sandbox."""
 
+import time
+
+from pydantic import BaseModel
+
 from agent.code_extractor import extract_code
 from agent.llm import LLM, ChatMessage
+from agent.solution import StepMetrics
 from sandbox.result import SandboxResult
 from sandbox.sandbox import Sandbox
 
 NO_CODE = "No code was found in your reply. Write it between ```python and ```."
 NO_OUTPUT = "Your code ran without errors, but it printed nothing. Use print() to see a value."
 EXIT_CALLED = "Your code called exit(). All variables were lost. Call final_answer() to finish."
+
+
+class AgentResult(BaseModel):
+    """The answer of the agent, and the steps that led to it."""
+
+    final_answer: str | None
+    steps: list[StepMetrics]
 
 
 class Agent:
@@ -18,25 +30,39 @@ class Agent:
         self._sandbox = sandbox
         self._system_prompt = system_prompt
 
-    def solve(self, task: str, max_steps: int) -> str | None:
-        """Return the final answer, or None if there is none after the last step."""
+    def solve(self, task: str, max_steps: int) -> AgentResult:
+        """Work until there is a final answer, or until the last step."""
+        steps = []
         messages = [
             ChatMessage(role="system", content=self._system_prompt),
             ChatMessage(role="user", content=task),
         ]
-        for _ in range(max_steps):
+        for number in range(1, max_steps + 1):
+            started = time.perf_counter()
             reply = self._llm.complete(messages)
-            result = self._run(reply.text)
+            request_time = time.perf_counter() - started
+            code = extract_code(reply.text)
+            result = self._run(code)
+            steps.append(
+                StepMetrics(
+                    step=number,
+                    input_tokens=reply.input_tokens,
+                    output_tokens=reply.output_tokens,
+                    request_time_ms=request_time * 1000,
+                    llm_output=reply.text,
+                    sandbox_input=code or "",
+                    sandbox_output=result.output,
+                )
+            )
             if result.final_answer is not None:
-                return result.final_answer
+                return AgentResult(final_answer=result.final_answer, steps=steps)
             messages.append(ChatMessage(role="assistant", content=reply.text))
             observation = f"Observation: {result.output or NO_OUTPUT}"
             messages.append(ChatMessage(role="user", content=observation))
-        return None
+        return AgentResult(final_answer=None, steps=steps)
 
-    def _run(self, reply: str) -> SandboxResult:
-        """Run the code of the reply, and explain in the output if that was not possible."""
-        code = extract_code(reply)
+    def _run(self, code: str | None) -> SandboxResult:
+        """Run the code, and explain in the output if that was not possible."""
         if code is None:
             return SandboxResult(output=NO_CODE)
         try:
