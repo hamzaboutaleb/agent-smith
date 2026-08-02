@@ -26,10 +26,10 @@ class Agent:
         ]
         for _ in range(max_steps):
             reply = self._llm.complete(messages)
-            result = self._run(reply)
+            result = self._run(reply.text)
             if result.final_answer is not None:
                 return result.final_answer
-            messages.append(ChatMessage(role="assistant", content=reply))
+            messages.append(ChatMessage(role="assistant", content=reply.text))
             observation = f"Observation: {result.output or NO_OUTPUT}"
             messages.append(ChatMessage(role="user", content=observation))
         return None

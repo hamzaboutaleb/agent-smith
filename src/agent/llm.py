@@ -12,8 +12,16 @@ class ChatMessage(BaseModel):
     content: str
 
 
+class LLMReply(BaseModel):
+    """What the LLM wrote, and how many tokens it used."""
+
+    text: str
+    input_tokens: int
+    output_tokens: int
+
+
 class LLM(Protocol):
     """Anything that can continue a conversation."""
 
-    def complete(self, messages: list[ChatMessage]) -> str:
+    def complete(self, messages: list[ChatMessage]) -> LLMReply:
         """Return the model's reply to the conversation."""

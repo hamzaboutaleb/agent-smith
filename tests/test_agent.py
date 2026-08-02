@@ -1,7 +1,7 @@
 import pytest
 
 from agent.agent import EXIT_CALLED, NO_CODE, NO_OUTPUT, Agent
-from agent.llm import ChatMessage
+from agent.llm import ChatMessage, LLMReply
 from sandbox.config import SandboxConfig
 from sandbox.sandbox import Sandbox
 
@@ -20,7 +20,7 @@ class FakeLLM:
     def complete(self, messages):
         self.first_message = messages[0]
         self.received.append(messages[-1].content)
-        return next(self._replies)
+        return LLMReply(text=next(self._replies), input_tokens=10, output_tokens=5)
 
 
 @pytest.fixture
