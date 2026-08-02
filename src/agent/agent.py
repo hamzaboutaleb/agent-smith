@@ -5,7 +5,7 @@ import time
 from pydantic import BaseModel
 
 from agent.code_extractor import extract_code
-from agent.llm import LLM, ChatMessage
+from agent.llm import LLM, ChatMessage, LLMReply
 from agent.solution import StepMetrics
 from sandbox.result import SandboxResult
 from sandbox.sandbox import Sandbox
@@ -43,17 +43,7 @@ class Agent:
             request_time = time.perf_counter() - started
             code = extract_code(reply.text)
             result = self._run(code)
-            steps.append(
-                StepMetrics(
-                    step=number,
-                    input_tokens=reply.input_tokens,
-                    output_tokens=reply.output_tokens,
-                    request_time_ms=request_time * 1000,
-                    llm_output=reply.text,
-                    sandbox_input=code or "",
-                    sandbox_output=result.output,
-                )
-            )
+            steps.append(_describe_step(number, reply, request_time, code, result))
             if result.final_answer is not None:
                 return AgentResult(final_answer=result.final_answer, steps=steps)
             messages.append(ChatMessage(role="assistant", content=reply.text))
@@ -69,3 +59,17 @@ class Agent:
             return self._sandbox.run(code)
         except SystemExit:
             return SandboxResult(output=EXIT_CALLED)
+
+
+def _describe_step(
+    number: int, reply: LLMReply, request_time: float, code: str | None, result: SandboxResult
+) -> StepMetrics:
+    return StepMetrics(
+        step=number,
+        input_tokens=reply.input_tokens,
+        output_tokens=reply.output_tokens,
+        request_time_ms=request_time * 1000,
+        llm_output=reply.text,
+        sandbox_input=code or "",
+        sandbox_output=result.output,
+    )
