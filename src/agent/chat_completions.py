@@ -21,4 +21,6 @@ class ChatCompletionsLLM:
             text=response.choices[0].message.content or "",
             input_tokens=response.usage.prompt_tokens,
             output_tokens=response.usage.completion_tokens,
+            model_name=self._model,
+            api_url=str(self._client.base_url).rstrip("/"),
         )

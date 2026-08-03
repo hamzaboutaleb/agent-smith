@@ -13,11 +13,13 @@ class ChatMessage(BaseModel):
 
 
 class LLMReply(BaseModel):
-    """What the LLM wrote, and how many tokens it used."""
+    """What the LLM wrote, how many tokens it used, and where it runs."""
 
     text: str
     input_tokens: int
     output_tokens: int
+    model_name: str = ""
+    api_url: str = ""
 
 
 class LLM(Protocol):

@@ -69,6 +69,8 @@ def _describe_step(
         input_tokens=reply.input_tokens,
         output_tokens=reply.output_tokens,
         request_time_ms=request_time * 1000,
+        api_url=reply.api_url,
+        model_name=reply.model_name,
         llm_output=reply.text,
         sandbox_input=code or "",
         sandbox_output=result.output,
