@@ -5,6 +5,7 @@ description = "An autonomous agent that solves coding tasks in a sandbox"
 requires-python = "==3.10.*"
 dependencies = [
     "mcp<2",
+    "openai>=3.76.1",
     "pydantic>=2.14.4",
 ]
 
