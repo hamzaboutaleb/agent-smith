@@ -22,7 +22,9 @@ def main() -> None:
         sys.exit(f"agent_mbpp: error: set the environment variable {API_KEY_VARIABLE}")
     task = MBPPTaskInput.model_validate_json(arguments.task_file.read_text())
     client = OpenAI(base_url=arguments.provider_url, api_key=api_key)
-    llm = RetryingLLM(ChatCompletionsLLM(client, arguments.model_name))
+    llm = RetryingLLM(
+        ChatCompletionsLLM(client, arguments.model_name, arguments.reasoning_effort)
+    )
     solution = solve_exercise(task, llm, arguments.max_iterations)
     arguments.output.write_text(solution.model_dump_json(indent=2))
     print(_summarize(solution))

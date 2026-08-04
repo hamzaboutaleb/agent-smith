@@ -18,4 +18,8 @@ def read_arguments() -> Namespace:
         default=DEFAULT_MAX_ITERATIONS,
         help="how many steps the agent may use (default: %(default)s)",
     )
+    parser.add_argument(
+        "--reasoning-effort",
+        help='how much the LLM thinks before it answers, such as "low" (default: its own choice)',
+    )
     return parser.parse_args()
