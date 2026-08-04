@@ -4,6 +4,8 @@ from openai import OpenAI
 
 from agent.llm import ChatMessage, LLMReply
 
+STOP_WORDS = ["Observation:"]  # the LLM must wait for the real result, not invent it
+
 
 class ChatCompletionsLLM:
     """Sends the conversation to an LLM service, and returns its reply."""
@@ -16,6 +18,7 @@ class ChatCompletionsLLM:
         response = self._client.chat.completions.create(
             model=self._model,
             messages=[message.model_dump() for message in messages],
+            stop=STOP_WORDS,
         )
         return LLMReply(
             text=response.choices[0].message.content or "",
