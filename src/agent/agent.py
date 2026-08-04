@@ -74,4 +74,5 @@ def _describe_step(
         llm_output=reply.text,
         sandbox_input=code or "",
         sandbox_output=result.output,
+        retries=reply.retries,
     )
