@@ -8,6 +8,7 @@ from sandbox.config import SandboxConfig
 from sandbox.sandbox import Sandbox
 
 PASSED = "passed"
+NO_TESTS = "No tests were given. Pass them as a list of texts."
 
 server = FastMCP("mbpp")
 
@@ -28,6 +29,8 @@ def run_tests(code: str, test_list: list[str]) -> str:
 
 def _find_problem(sandbox: Sandbox, code: str, test_list: list[str]) -> str | None:
     """Return why the solution fails, or None if every test passes."""
+    if not test_list:
+        return NO_TESTS
     error = _run_and_get_error(sandbox, code)
     if error is not None:
         return f"The solution does not run.\n{error}"
