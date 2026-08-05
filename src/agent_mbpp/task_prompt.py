@@ -3,9 +3,14 @@
 from agent_mbpp.task import MBPPTaskInput
 
 HAND_IN = """\
-Write your whole solution as a text in a variable named `solution`.
-Check it with print(run_tests(solution, [the tests])).
-When all tests pass, call final_answer(solution)."""
+Answer with one single code block, in this form:
+```python
+solution = r'''
+# your whole function
+'''
+print(run_tests(solution, {tests}))
+```
+Write the function only once. When all tests pass, call final_answer(solution)."""
 
 
 def build_task_prompt(task: MBPPTaskInput) -> str:
@@ -17,4 +22,4 @@ def build_task_prompt(task: MBPPTaskInput) -> str:
     ]
     if task.test_imports:
         parts.append("\n".join(["Your solution must include these imports:", *task.test_imports]))
-    return "\n\n".join([*parts, HAND_IN])
+    return "\n\n".join([*parts, HAND_IN.format(tests=task.test_list)])
