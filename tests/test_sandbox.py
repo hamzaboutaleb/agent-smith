@@ -14,9 +14,9 @@ f()
 
 # If this message were opened as a Python object, it would call getpid() in our process.
 SEND_A_TRAPPED_MESSAGE = r"""
-import operator, sys
+import sys
 process = sys.modules['multiprocessing.process'].current_process()
-connection = operator.attrgetter('_args')(process)[0]
+connection = sys.modules['operator'].attrgetter('_args')(process)[0]
 connection.send_bytes(b'cposix\ngetpid\n(tR.')
 """
 

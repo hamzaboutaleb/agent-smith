@@ -1,3 +1,4 @@
+import operator
 from types import ModuleType
 
 from sandbox.module_view import ModuleViews
@@ -27,3 +28,10 @@ def test_modules_that_contain_each_other_are_supported():
     view = ModuleViews(lambda name: True).get(first)
 
     assert view.second.first is view
+
+
+def test_functions_that_read_attributes_by_name_are_hidden():
+    view = ModuleViews(lambda name: True).get(operator)
+
+    assert not hasattr(view, "attrgetter")
+    assert view.itemgetter(1)("ab") == "b"

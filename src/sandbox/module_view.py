@@ -1,11 +1,17 @@
-"""Hides the modules that authorized modules contain."""
+"""Hides the dangerous parts of authorized modules."""
 
 from collections.abc import Callable
 from types import ModuleType
 
+# These turn a text into access to an attribute, so the code checker cannot see it.
+HIDDEN_NAMES = {
+    "operator": ("attrgetter", "methodcaller"),
+    "string": ("Formatter",),
+}
+
 
 class ModuleViews:
-    """Builds copies of modules without the unauthorized modules inside them.
+    """Builds copies of modules without unauthorized modules and hidden names.
 
     Real modules give access to `sys`, and from there to every loaded module,
     including the sandbox's own rules.
@@ -23,7 +29,10 @@ class ModuleViews:
         return self._views[name]
 
     def _fill(self, view: ModuleType, module: ModuleType) -> None:
+        hidden = HIDDEN_NAMES.get(module.__name__, ())
         for name, value in vars(module).items():
+            if name in hidden:
+                continue
             if not isinstance(value, ModuleType):
                 setattr(view, name, value)
             elif self._is_allowed(value.__name__):
