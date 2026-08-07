@@ -1,6 +1,7 @@
 """Entry point of the separate process that runs sandboxed code."""
 
 import contextlib
+import errno
 import importlib
 import os
 import resource
@@ -21,6 +22,10 @@ from sandbox.tool_function import build_tool_function
 
 SYSTEM_EXIT_CODE = 101
 KEYBOARD_INTERRUPT_CODE = 102
+NO_LANDLOCK = (errno.ENOSYS, errno.EOPNOTSUPP)  # too old, or switched off
+NO_LANDLOCK_WARNING = (
+    "Warning: this Linux has no Landlock, so only the Python guards protect your files."
+)
 
 
 def run_worker(
@@ -31,7 +36,7 @@ def run_worker(
     os.environ.clear()
     authorized_imports = add_hidden_helpers(config.authorized_imports)
     _load_modules(authorized_imports)
-    lock_process(config.allowed_directories)
+    _lock_if_possible(config.allowed_directories)
     channel = MessageChannel(connection)
     output = MessageWriter(channel)
 
@@ -60,6 +65,16 @@ def _limit_memory(max_memory_mb: int) -> None:
     """Make the system refuse memory above the limit."""
     max_bytes = max_memory_mb * 1024 * 1024
     resource.setrlimit(resource.RLIMIT_AS, (max_bytes, max_bytes))
+
+
+def _lock_if_possible(allowed_directories: Iterable[str]) -> None:
+    """Lock the process, or warn if this Linux cannot do it."""
+    try:
+        lock_process(allowed_directories)
+    except OSError as error:
+        if error.errno not in NO_LANDLOCK:
+            raise
+        print(NO_LANDLOCK_WARNING, file=sys.stderr)
 
 
 def _load_modules(authorized_imports: Iterable[str]) -> None:
