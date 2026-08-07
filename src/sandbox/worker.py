@@ -16,6 +16,7 @@ from sandbox.message import Message, MessageKind
 from sandbox.message_channel import MessageChannel
 from sandbox.message_writer import MessageWriter
 from sandbox.path_guard import PathGuard
+from sandbox.system_wall import lock_process
 from sandbox.tool_function import build_tool_function
 
 SYSTEM_EXIT_CODE = 101
@@ -30,6 +31,7 @@ def run_worker(
     os.environ.clear()
     authorized_imports = add_hidden_helpers(config.authorized_imports)
     _load_modules(authorized_imports)
+    lock_process(config.allowed_directories)
     channel = MessageChannel(connection)
     output = MessageWriter(channel)
 

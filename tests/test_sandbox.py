@@ -134,6 +134,12 @@ def test_exit_signal_reaches_us_and_the_sandbox_still_works(sandbox, code, signa
     assert sandbox.run("print('alive')").output == "alive\n"
 
 
+def test_linux_refuses_files_when_our_guard_is_switched_off(sandbox):
+    sandbox.run("import sys\nsys.modules['sandbox.path_guard'].PathGuard.is_allowed = lambda *a: True")
+
+    assert "[Errno 13]" in sandbox.run("open('/etc/hostname')").output
+
+
 def test_trapped_message_is_refused(sandbox):
     assert sandbox.run(SEND_A_TRAPPED_MESSAGE).output.startswith("SandboxError")
 
