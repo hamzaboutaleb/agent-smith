@@ -2,12 +2,15 @@
 
 import ctypes
 import os
+from collections.abc import Iterable
 
 # Numbers from the Linux documentation of Landlock.
-CREATE_RULESET, RESTRICT_SELF = 444, 446
+CREATE_RULESET, ADD_RULE, RESTRICT_SELF = 444, 445, 446
 ASK_VERSION = 1
+FOLDER_RULE = 1
 NO_NEW_PRIVILEGES = 38
 FILE_ACTIONS_BY_VERSION = {1: 13, 2: 14, 3: 15, 5: 16}  # how many actions each version knows
+RUN_PROGRAM = 0b1  # the first file action
 NETWORK_VERSION, SCOPE_VERSION = 4, 6
 ALL_NETWORK = 0b11  # open a TCP port, connect to a TCP port
 ALL_SCOPES = 0b11  # reach other processes by socket, by signal
@@ -25,11 +28,20 @@ class _Ruleset(ctypes.Structure):
     ]
 
 
-def lock_process() -> None:
-    """Forbid files, programs and TCP connections, forever."""
+class _OpenFolder(ctypes.Structure):
+    """An exception for one folder and everything inside it."""
+
+    _pack_ = 1
+    _fields_ = [("allowed_actions", ctypes.c_uint64), ("folder", ctypes.c_int32)]
+
+
+def lock_process(allowed_directories: Iterable[str]) -> None:
+    """Forbid other files, all programs and TCP connections, forever."""
     rules = _forbid_everything(_call(CREATE_RULESET, None, 0, ASK_VERSION))
     ruleset = _call(CREATE_RULESET, ctypes.byref(rules), ctypes.sizeof(rules), 0)
     try:
+        for directory in filter(os.path.isdir, allowed_directories):
+            _open_folder(ruleset, directory, rules.files & ~RUN_PROGRAM)
         _check(_linux.prctl(NO_NEW_PRIVILEGES, *map(ctypes.c_ulong, (1, 0, 0, 0))))
         _call(RESTRICT_SELF, ruleset, 0)
     finally:
@@ -44,6 +56,15 @@ def _forbid_everything(version: int) -> _Ruleset:
         network=ALL_NETWORK if version >= NETWORK_VERSION else 0,
         scopes=ALL_SCOPES if version >= SCOPE_VERSION else 0,
     )
+
+
+def _open_folder(ruleset: int, directory: str, actions: int) -> None:
+    folder = os.open(directory, os.O_PATH)
+    try:
+        rule = _OpenFolder(allowed_actions=actions, folder=folder)
+        _call(ADD_RULE, ruleset, FOLDER_RULE, ctypes.byref(rule), 0)
+    finally:
+        os.close(folder)
 
 
 def _call(number: int, *arguments: object) -> int:
