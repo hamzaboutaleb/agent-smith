@@ -14,7 +14,7 @@ requires = ["uv_build>=0.11,<1"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = ["agent", "agent_mbpp", "sandbox"]
+module-name = ["agent", "agent_mbpp", "agent_swebench", "sandbox"]
 
 [project.scripts]
 sandbox = "sandbox.cli:main"
