@@ -12,10 +12,26 @@ server = FastMCP("swebench")
 
 
 @server.tool()
+def read_file(filepath: str, start_line: int = 1, end_line: int | None = None) -> str:
+    """Read the lines of a file, from start_line to end_line, with their numbers."""
+    lines = _get_output(["cat", "--", filepath]).removesuffix("\n").split("\n")
+    numbered = [f"{number}: {line}" for number, line in enumerate(lines, start=1)]
+    return "\n".join(numbered[max(start_line, 1) - 1 : end_line])
+
+
+@server.tool()
 def run_command(command: str, workdir: str = TESTBED) -> str:
     """Run a shell command. Return its exit code, stdout and stderr."""
     result = _run(["bash", "-c", command], workdir)
     return f"exit code: {result.returncode}\nstdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+
+
+def _get_output(command: list[str]) -> str:
+    """Run a command in the testbed and return its output, or raise its error."""
+    result = _run(command, TESTBED)
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip())
+    return result.stdout
 
 
 def _run(command: list[str], workdir: str) -> subprocess.CompletedProcess[str]:
