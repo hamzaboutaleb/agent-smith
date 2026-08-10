@@ -2,6 +2,7 @@
 
 import ast
 import os
+import re
 import subprocess
 
 from mcp.server.fastmcp import FastMCP
@@ -49,6 +50,12 @@ def search_code(pattern: str, file_pattern: str = "*") -> str:
     output = _decode(_get_output(command, accepted_codes=(0, GREP_FOUND_NOTHING)))
     matches = [_format_match(line) for line in output.split("\n") if line]
     return "\n".join(matches) or "No matches found."
+
+
+@server.tool()
+def search_function_or_class_definition_in_code(name: str) -> str:
+    """Find where a function or a class is defined."""
+    return search_code(rf"^\s*(async\s+)?(def|class)\s+{re.escape(name)}\b", "*.py")
 
 
 @server.tool()
