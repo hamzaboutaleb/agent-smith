@@ -20,6 +20,17 @@ def read_file(filepath: str, start_line: int = 1, end_line: int | None = None) -
 
 
 @server.tool()
+def edit_file(filepath: str, old_str: str, new_str: str) -> str:
+    """Replace a text that appears exactly once in a file."""
+    content = _get_output(["cat", "--", filepath])
+    count = content.count(old_str.encode())
+    if count != 1:
+        raise ValueError(f"old_str must appear exactly once, but it appears {count} times")
+    _get_output(["tee", "--", filepath], content.replace(old_str.encode(), new_str.encode()))
+    return f"{filepath} was changed."
+
+
+@server.tool()
 def run_command(command: str, workdir: str = TESTBED) -> str:
     """Run a shell command. Return its exit code, stdout and stderr."""
     result = _run(["bash", "-c", command], workdir)
