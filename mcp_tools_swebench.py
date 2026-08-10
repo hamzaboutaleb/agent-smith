@@ -1,5 +1,6 @@
 """Tools that help the agent repair SWE-bench bugs."""
 
+import ast
 import os
 import subprocess
 
@@ -26,8 +27,9 @@ def edit_file(filepath: str, old_str: str, new_str: str) -> str:
     count = content.count(old_str.encode())
     if count != 1:
         raise ValueError(f"old_str must appear exactly once, but it appears {count} times")
-    _get_output(["tee", "--", filepath], content.replace(old_str.encode(), new_str.encode()))
-    return f"{filepath} was changed."
+    new_content = content.replace(old_str.encode(), new_str.encode())
+    _get_output(["tee", "--", filepath], new_content)
+    return f"{filepath} was changed.{_describe_syntax_error(filepath, new_content)}"
 
 
 @server.tool()
@@ -36,6 +38,17 @@ def run_command(command: str, workdir: str = TESTBED) -> str:
     result = _run(["bash", "-c", command], workdir)
     stdout, stderr = _decode(result.stdout), _decode(result.stderr)
     return f"exit code: {result.returncode}\nstdout:\n{stdout}\nstderr:\n{stderr}"
+
+
+def _describe_syntax_error(filepath: str, content: bytes) -> str:
+    """Return a warning if this is a Python file that Python cannot read."""
+    if not filepath.endswith(".py"):
+        return ""
+    try:
+        ast.parse(content)
+    except SyntaxError as error:
+        return f"\nWarning: it has a syntax error now, in line {error.lineno}: {error.msg}"
+    return ""
 
 
 def _get_output(command: list[str], stdin: bytes = b"") -> bytes:
