@@ -33,6 +33,14 @@ def edit_file(filepath: str, old_str: str, new_str: str) -> str:
 
 
 @server.tool()
+def list_files(directory: str = ".", pattern: str = "*") -> str:
+    """List the files in a directory and below whose names match a pattern."""
+    command = ["find", directory, "-name", ".git", "-prune", "-o"]
+    command += ["-type", "f", "-name", pattern, "-print"]
+    return "\n".join(sorted(_decode(_get_output(command)).splitlines()))
+
+
+@server.tool()
 def run_command(command: str, workdir: str = TESTBED) -> str:
     """Run a shell command. Return its exit code, stdout and stderr."""
     result = _run(["bash", "-c", command], workdir)
