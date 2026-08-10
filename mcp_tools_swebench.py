@@ -8,6 +8,7 @@ from mcp.server.fastmcp import FastMCP
 
 TESTBED = os.environ.get("TESTBED_PATH", "/testbed")
 CONTAINER = os.environ.get("TESTBED_CONTAINER")
+GREP_FOUND_NOTHING = 1
 
 server = FastMCP("swebench")
 
@@ -41,6 +42,16 @@ def list_files(directory: str = ".", pattern: str = "*") -> str:
 
 
 @server.tool()
+def search_code(pattern: str, file_pattern: str = "*") -> str:
+    r"""Search all files for a regular expression, such as `def add\(`."""
+    command = ["grep", "-rnIE", "--null", "--exclude-dir=.git", f"--include={file_pattern}"]
+    command += ["-e", pattern, "--", TESTBED]
+    output = _decode(_get_output(command, accepted_codes=(0, GREP_FOUND_NOTHING)))
+    matches = [_format_match(line) for line in output.split("\n") if line]
+    return "\n".join(matches) or "No matches found."
+
+
+@server.tool()
 def run_command(command: str, workdir: str = TESTBED) -> str:
     """Run a shell command. Return its exit code, stdout and stderr."""
     result = _run(["bash", "-c", command], workdir)
@@ -59,10 +70,19 @@ def _describe_syntax_error(filepath: str, content: bytes) -> str:
     return ""
 
 
-def _get_output(command: list[str], stdin: bytes = b"") -> bytes:
+def _format_match(line: str) -> str:
+    """Turn a line of grep into `path:number content`."""
+    path, match = line.split("\0", 1)
+    number, content = match.split(":", 1)
+    return f"{path}:{number} {content}"
+
+
+def _get_output(
+    command: list[str], stdin: bytes = b"", accepted_codes: tuple[int, ...] = (0,)
+) -> bytes:
     """Run a command in the testbed and return its output, or raise its error."""
     result = _run(command, TESTBED, stdin)
-    if result.returncode != 0:
+    if result.returncode not in accepted_codes:
         raise RuntimeError(_decode(result.stderr).strip())
     return result.stdout
 
