@@ -5,6 +5,8 @@ import os
 import re
 import subprocess
 import sys
+from functools import cache
+from importlib.util import find_spec
 from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
@@ -14,6 +16,7 @@ CONTAINER = os.environ.get("TESTBED_CONTAINER")
 PROJECT_ENVIRONMENT = "BASH_ENV=/root/.bashrc"  # bash then starts with the project's own Python
 GREP_FOUND_NOTHING = 1
 REFERENCE_FINDER = Path(__file__).resolve().parent / "src/agent_swebench/reference_finder.py"
+SUITCASE = "/opt/agent_tools"  # outside of the project, so it never gets into the patch
 
 server = FastMCP("swebench")
 
@@ -65,7 +68,7 @@ def search_function_or_class_definition_in_code(name: str) -> str:
 @server.tool()
 def find_references(name: str, filepath: str, line: int) -> str:
     """Find the uses of the name in this line. It can miss some in big projects."""
-    command = [sys.executable, str(REFERENCE_FINDER), name, filepath, str(line)]
+    command = [*_prepare_reference_finder(), name, filepath, str(line)]
     return _decode(_get_output(command)).strip() or "No uses found."
 
 
@@ -86,6 +89,19 @@ def _describe_syntax_error(filepath: str, content: bytes) -> str:
     except SyntaxError as error:
         return f"\nWarning: it has a syntax error now, in line {error.lineno}: {error.msg}"
     return ""
+
+
+@cache
+def _prepare_reference_finder() -> list[str]:
+    """Copy the script and jedi into the container, and return how to start it."""
+    if not CONTAINER:
+        return [sys.executable, str(REFERENCE_FINDER)]
+    _get_output(["mkdir", "-p", SUITCASE])
+    libraries = [Path(find_spec(name).origin).parent for name in ("jedi", "parso")]
+    for path in (REFERENCE_FINDER, *libraries):
+        command = ["docker", "cp", str(path), f"{CONTAINER}:{SUITCASE}"]
+        subprocess.run(command, check=True, capture_output=True)
+    return ["python3", f"{SUITCASE}/{REFERENCE_FINDER.name}"]
 
 
 def _format_match(line: str) -> str:
