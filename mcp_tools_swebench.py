@@ -4,12 +4,15 @@ import ast
 import os
 import re
 import subprocess
+import sys
+from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
 
 TESTBED = os.environ.get("TESTBED_PATH", "/testbed")
 CONTAINER = os.environ.get("TESTBED_CONTAINER")
 GREP_FOUND_NOTHING = 1
+REFERENCE_FINDER = Path(__file__).resolve().parent / "src/agent_swebench/reference_finder.py"
 
 server = FastMCP("swebench")
 
@@ -56,6 +59,13 @@ def search_code(pattern: str, file_pattern: str = "*") -> str:
 def search_function_or_class_definition_in_code(name: str) -> str:
     """Find where a function or a class is defined."""
     return search_code(rf"^\s*(async\s+)?(def|class)\s+{re.escape(name)}\b", "*.py")
+
+
+@server.tool()
+def find_references(name: str, filepath: str, line: int) -> str:
+    """Find the uses of the name in this line. It can miss some in big projects."""
+    command = [sys.executable, str(REFERENCE_FINDER), name, filepath, str(line)]
+    return _decode(_get_output(command)).strip() or "No uses found."
 
 
 @server.tool()
