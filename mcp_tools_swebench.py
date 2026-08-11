@@ -11,6 +11,7 @@ from mcp.server.fastmcp import FastMCP
 
 TESTBED = os.environ.get("TESTBED_PATH", "/testbed")
 CONTAINER = os.environ.get("TESTBED_CONTAINER")
+PROJECT_ENVIRONMENT = "BASH_ENV=/root/.bashrc"  # bash then starts with the project's own Python
 GREP_FOUND_NOTHING = 1
 REFERENCE_FINDER = Path(__file__).resolve().parent / "src/agent_swebench/reference_finder.py"
 
@@ -109,7 +110,8 @@ def _run(
 ) -> subprocess.CompletedProcess[bytes]:
     """Run a command inside the container if there is one, or directly."""
     if CONTAINER:
-        command = ["docker", "exec", "--interactive", "--workdir", workdir, CONTAINER, *command]
+        options = ["--interactive", "--env", PROJECT_ENVIRONMENT, "--workdir", workdir]
+        command = ["docker", "exec", *options, CONTAINER, *command]
     return subprocess.run(
         command,
         cwd=None if CONTAINER else workdir,
