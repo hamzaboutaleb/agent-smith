@@ -91,6 +91,12 @@ def _describe_syntax_error(filepath: str, content: bytes) -> str:
     return ""
 
 
+@server.tool()
+def get_patch() -> str:
+    """Return the changes to tracked files as a git patch. New files are not included."""
+    return _decode(_get_output(["git", "-c", "core.fileMode=false", "diff"]))
+
+
 @cache
 def _prepare_reference_finder() -> list[str]:
     """Copy the script and jedi into the container, and return how to start it."""
