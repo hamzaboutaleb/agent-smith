@@ -14,6 +14,8 @@ from mcp.server.fastmcp import FastMCP
 TESTBED = os.environ.get("TESTBED_PATH", "/testbed")
 CONTAINER = os.environ.get("TESTBED_CONTAINER")
 PROJECT_ENVIRONMENT = "BASH_ENV=/root/.bashrc"  # bash then starts with the project's own Python
+EVAL_SCRIPT_PATH = os.environ.get("EVAL_SCRIPT_PATH")
+SCRIPT_IN_TESTBED = "/tmp/eval.sh"
 GREP_FOUND_NOTHING = 1
 REFERENCE_FINDER = Path(__file__).resolve().parent / "src/agent_swebench/reference_finder.py"
 SUITCASE = "/opt/agent_tools"  # outside of the project, so it never gets into the patch
@@ -89,6 +91,15 @@ def _describe_syntax_error(filepath: str, content: bytes) -> str:
     except SyntaxError as error:
         return f"\nWarning: it has a syntax error now, in line {error.lineno}: {error.msg}"
     return ""
+
+
+@server.tool()
+def run_tests() -> str:
+    """Run the evaluation script. Read its output: exit code 0 does not mean success."""
+    if not EVAL_SCRIPT_PATH:
+        raise RuntimeError("EVAL_SCRIPT_PATH is not set, so there is no evaluation script")
+    _get_output(["tee", SCRIPT_IN_TESTBED], Path(EVAL_SCRIPT_PATH).read_bytes())
+    return run_command(f"bash {SCRIPT_IN_TESTBED}")
 
 
 @server.tool()
