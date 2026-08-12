@@ -17,6 +17,10 @@ PROJECT_ENVIRONMENT = "BASH_ENV=/root/.bashrc"  # bash then starts with the proj
 EVAL_SCRIPT_PATH = os.environ.get("EVAL_SCRIPT_PATH")
 SCRIPT_IN_TESTBED = "/tmp/eval.sh"
 GREP_FOUND_NOTHING = 1
+TIME_LIMIT = 120  # seconds
+STOPPED = f"\nThe command was stopped after {TIME_LIMIT} seconds."
+KILLED = "\nThe command was killed: it ignored the time limit or used too much memory."
+STOP_REASONS = {124: STOPPED, 137: KILLED}  # by exit code
 REFERENCE_FINDER = Path(__file__).resolve().parent / "src/agent_swebench/reference_finder.py"
 SUITCASE = "/opt/agent_tools"  # outside of the project, so it never gets into the patch
 
@@ -142,15 +146,19 @@ def _run(
     command: list[str], workdir: str, stdin: bytes = b""
 ) -> subprocess.CompletedProcess[bytes]:
     """Run a command inside the container if there is one, or directly."""
+    # `timeout` also stops the command inside the container, unlike subprocess.run(timeout=...).
+    command = ["timeout", "--kill-after=5", str(TIME_LIMIT), *command]
     if CONTAINER:
         options = ["--interactive", "--env", PROJECT_ENVIRONMENT, "--workdir", workdir]
         command = ["docker", "exec", *options, CONTAINER, *command]
-    return subprocess.run(
+    result = subprocess.run(
         command,
         cwd=None if CONTAINER else workdir,
         input=stdin,  # never our own stdin, because it carries the MCP messages
         capture_output=True,
     )
+    result.stderr += STOP_REASONS.get(result.returncode, "").encode()
+    return result
 
 
 def _decode(output: bytes) -> str:
