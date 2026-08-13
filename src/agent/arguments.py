@@ -1,21 +1,20 @@
-"""The options of the command that solves an MBPP exercise."""
+"""The options that the commands of all agents share."""
 
 from argparse import ArgumentParser, Namespace
 from pathlib import Path
 
-DEFAULT_MAX_ITERATIONS = 10  # the limit of the evaluation
 
-
-def read_arguments() -> Namespace:
-    parser = ArgumentParser(prog="agent_mbpp", description="Solve one MBPP exercise.")
-    parser.add_argument("--task-file", type=Path, required=True, help="exercise to solve")
+def read_arguments(program: str, max_iterations: int) -> Namespace:
+    """Read the options. `max_iterations` is the default number of steps."""
+    parser = ArgumentParser(prog=program, description="Solve one task.")
+    parser.add_argument("--task-file", type=Path, required=True, help="task to solve")
     parser.add_argument("--output", type=Path, required=True, help="where to save the solution")
     parser.add_argument("--model-name", required=True, help="LLM to use")
     parser.add_argument("--provider-url", required=True, help="address of the LLM service")
     parser.add_argument(
         "--max-iterations",
         type=int,
-        default=DEFAULT_MAX_ITERATIONS,
+        default=max_iterations,
         help="how many steps the agent may use (default: %(default)s)",
     )
     parser.add_argument(
