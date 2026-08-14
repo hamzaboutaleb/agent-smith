@@ -1,4 +1,5 @@
 import pytest
+from openai import OpenAIError
 
 from agent.agent import EXIT_CALLED, NO_CODE, NO_OUTPUT, Agent
 from agent.llm import ChatMessage, LLMReply
@@ -92,3 +93,16 @@ def test_agent_gives_up_after_the_last_step(sandbox):
 
     assert result.final_answer is None
     assert len(llm.received) == 3
+
+
+def test_steps_are_kept_when_the_llm_fails(sandbox):
+    class FailingLLM(FakeLLM):
+        def complete(self, messages):
+            if self.received:
+                raise OpenAIError("no more requests today")
+            return super().complete(messages)
+
+    result = Agent(FailingLLM([CALCULATE]), sandbox, RULES).solve("What is 17 * 23?", max_steps=5)
+
+    assert (result.final_answer, result.error) == (None, "no more requests today")
+    assert [step.sandbox_output for step in result.steps] == ["391\n"]

@@ -10,6 +10,7 @@ def build_solution(
     """Fill in the answer, the steps and their totals. The time is in seconds."""
     steps = result.steps
     solved = result.final_answer is not None
+    reason = result.error or f"No final answer after {len(steps)} steps."
     return SolutionOutput(
         task_id=task_id,
         benchmark=benchmark,
@@ -22,5 +23,5 @@ def build_solution(
         total_time_seconds=total_time,
         steps=steps,
         system_prompt=system_prompt,
-        error=None if solved else f"No final answer after {len(steps)} steps.",
+        error=None if solved else reason,
     )

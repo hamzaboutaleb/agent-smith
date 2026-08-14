@@ -3,6 +3,7 @@
 import logging
 import time
 
+from openai import OpenAIError
 from pydantic import BaseModel
 
 from agent.code_extractor import extract_code
@@ -23,6 +24,7 @@ class AgentResult(BaseModel):
 
     final_answer: str | None
     steps: list[StepMetrics]
+    error: str | None = None
 
 
 class Agent:
@@ -34,7 +36,7 @@ class Agent:
         self._system_prompt = system_prompt
 
     def solve(self, task: str, max_steps: int) -> AgentResult:
-        """Work until there is a final answer, or until the last step."""
+        """Work until there is a final answer, the last step, or no reply from the LLM."""
         steps = []
         messages = [
             ChatMessage(role="system", content=self._system_prompt),
@@ -43,7 +45,10 @@ class Agent:
         for number in range(1, max_steps + 1):
             logger.debug("Step %d: asking the LLM", number)
             started = time.perf_counter()
-            reply = self._llm.complete(messages)
+            try:
+                reply = self._llm.complete(messages)
+            except OpenAIError as error:
+                return AgentResult(final_answer=None, steps=steps, error=str(error))
             request_time = time.perf_counter() - started
             code = extract_code(reply.text)
             result = self._run(code)
