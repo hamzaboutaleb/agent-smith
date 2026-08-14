@@ -7,6 +7,7 @@ from openai import OpenAIError
 from pydantic import BaseModel
 
 from agent.code_extractor import extract_code
+from agent.last_value import show_last_value
 from agent.llm import LLM, ChatMessage, LLMReply
 from agent.solution import StepMetrics
 from sandbox.result import SandboxResult
@@ -66,7 +67,7 @@ class Agent:
         if code is None:
             return SandboxResult(output=NO_CODE)
         try:
-            return self._sandbox.run(code)
+            return self._sandbox.run(show_last_value(code))
         except SystemExit:
             return SandboxResult(output=EXIT_CALLED)
 
