@@ -1,5 +1,6 @@
 """The loop between the LLM and the sandbox."""
 
+import logging
 import time
 
 from pydantic import BaseModel
@@ -9,6 +10,8 @@ from agent.llm import LLM, ChatMessage, LLMReply
 from agent.solution import StepMetrics
 from sandbox.result import SandboxResult
 from sandbox.sandbox import Sandbox
+
+logger = logging.getLogger(__name__)
 
 NO_CODE = "No code was found in your reply. Write it between ```python and ```."
 NO_OUTPUT = "Your code ran without errors, but it printed nothing. Use print() to see a value."
@@ -38,12 +41,14 @@ class Agent:
             ChatMessage(role="user", content=task),
         ]
         for number in range(1, max_steps + 1):
+            logger.debug("Step %d: asking the LLM", number)
             started = time.perf_counter()
             reply = self._llm.complete(messages)
             request_time = time.perf_counter() - started
             code = extract_code(reply.text)
             result = self._run(code)
             steps.append(_describe_step(number, reply, request_time, code, result))
+            _log_step(steps[-1])
             if result.final_answer is not None:
                 return AgentResult(final_answer=result.final_answer, steps=steps)
             messages.append(ChatMessage(role="assistant", content=reply.text))
@@ -59,6 +64,20 @@ class Agent:
             return self._sandbox.run(code)
         except SystemExit:
             return SandboxResult(output=EXIT_CALLED)
+
+
+def _log_step(step: StepMetrics) -> None:
+    logger.debug(
+        "Step %d: %.0f s, %d input tokens, %d output tokens, %d retries\n"
+        "--- reply\n%s\n--- output\n%s",
+        step.step,
+        step.request_time_ms / 1000,
+        step.input_tokens,
+        step.output_tokens,
+        step.retries,
+        step.llm_output,
+        step.sandbox_output,
+    )
 
 
 def _describe_step(

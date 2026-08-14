@@ -1,5 +1,6 @@
 """The command line that all agents share."""
 
+import logging
 import sys
 from argparse import Namespace
 from collections.abc import Callable
@@ -27,6 +28,9 @@ def run_command(
 ) -> None:
     """Read the options, solve the task, and save the solution."""
     arguments = read_arguments(program, max_iterations)
+    if arguments.debug:
+        logging.basicConfig(format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
+        logging.getLogger("agent").setLevel(logging.DEBUG)  # only ours, not every library
     llm = _connect(program, arguments)
     task = task_type.model_validate_json(arguments.task_file.read_text())
     solution = solve(task, llm, arguments.max_iterations)

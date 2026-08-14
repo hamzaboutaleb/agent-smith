@@ -21,4 +21,7 @@ def read_arguments(program: str, max_iterations: int) -> Namespace:
         "--reasoning-effort",
         help='how much the LLM thinks before it answers, such as "low" (default: its own choice)',
     )
+    parser.add_argument(
+        "--debug", action="store_true", help="show every step in the terminal while it happens"
+    )
     return parser.parse_args()
