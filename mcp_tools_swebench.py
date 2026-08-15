@@ -15,6 +15,8 @@ TESTBED = os.environ.get("TESTBED_PATH", "/testbed")
 CONTAINER = os.environ.get("TESTBED_CONTAINER")
 PROJECT_ENVIRONMENT = "BASH_ENV=/root/.bashrc"  # bash then starts with the project's own Python
 EVAL_SCRIPT_PATH = os.environ.get("EVAL_SCRIPT_PATH")
+TESTS_START = "+ : '>>>>> Start Test Output'\n"  # the evaluation script prints these marks
+TESTS_END = "+ : '>>>>> End Test Output'\n"
 SCRIPT_IN_TESTBED = "/tmp/eval.sh"
 GREP_FOUND_NOTHING = 1
 TIME_LIMIT = 120  # seconds
@@ -105,11 +107,13 @@ def _describe_syntax_error(filepath: str, content: bytes) -> str:
 
 @server.tool()
 def run_tests() -> str:
-    """Run the evaluation script. Read its output: exit code 0 does not mean success."""
+    """Run the evaluation script. Return what the tests printed."""
     if not EVAL_SCRIPT_PATH:
         raise RuntimeError("EVAL_SCRIPT_PATH is not set, so there is no evaluation script")
     _get_output(["tee", SCRIPT_IN_TESTBED], Path(EVAL_SCRIPT_PATH).read_bytes())
-    return run_command(f"bash {SCRIPT_IN_TESTBED}")
+    output = run_command(f"bash {SCRIPT_IN_TESTBED} 2>&1")  # the marks are in stderr
+    _, started, tests = output.partition(TESTS_START)
+    return tests.partition(TESTS_END)[0] if started else output
 
 
 @server.tool()
