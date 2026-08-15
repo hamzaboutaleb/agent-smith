@@ -7,8 +7,7 @@ The repository is in /testbed. Repair the bug in its source code, not in its tes
 1. Find the code with search_code or search_function_or_class_definition_in_code.
 2. Read only the lines you need: print(read_file(path, start_line, end_line)).
 3. Change it with edit_file. Keep the change small.
-4. Check it in the same code block as the edit: print(run_tests()). Read the output,
-   because the exit code can be 0 after a failure.
+4. Check it in the same code block as the edit: print(run_tests()).
 5. When the tests pass, call final_answer(get_patch()).
 Tools return text, so print it to see it. Never use git add, commit, checkout or stash."""
 
