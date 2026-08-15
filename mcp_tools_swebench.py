@@ -75,8 +75,11 @@ def search_code(pattern: str, file_pattern: str = "*") -> str:
 
 @server.tool()
 def search_function_or_class_definition_in_code(name: str) -> str:
-    """Find where a function or a class is defined."""
-    return search_code(rf"^\s*(async\s+)?(def|class)\s+{re.escape(name)}\b", "*.py")
+    """Find where a function or a class is defined. The name can start with def or class."""
+    definition = re.match(r"\s*(?:(?:async\s+)?def\s+|class\s+)?(\w+)\s*(?:[(:]|$)", name)
+    if not definition:
+        raise ValueError(f"This is not the name of a function or a class: {name}")
+    return search_code(rf"^\s*(async\s+)?(def|class)\s+{definition[1]}\b", "*.py")
 
 
 @server.tool()
