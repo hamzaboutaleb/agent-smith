@@ -57,9 +57,15 @@ def list_files(directory: str = ".", pattern: str = "*") -> str:
 
 @server.tool()
 def search_code(pattern: str, file_pattern: str = "*") -> str:
-    r"""Search all files for a regular expression, such as `def add\(`."""
-    command = ["grep", "-rnIE", "--null", "--exclude-dir=.git", f"--include={file_pattern}"]
-    command += ["-e", pattern, "--", TESTBED]
+    r"""Search for a regular expression, such as `def add\(`.
+
+    file_pattern is a file name such as `*.py`, or the path of a file or directory.
+    """
+    place = TESTBED
+    if "/" in file_pattern:
+        place, file_pattern = os.path.normpath(os.path.join(TESTBED, file_pattern)), "*"
+    command = ["grep", "-rnHIE", "--null", "--exclude-dir=.git", f"--include={file_pattern}"]
+    command += ["-e", pattern, "--", place]
     output = _decode(_get_output(command, accepted_codes=(0, GREP_FOUND_NOTHING)))
     matches = [_format_match(line) for line in output.split("\n") if line]
     return "\n".join(matches) or "No matches found."
