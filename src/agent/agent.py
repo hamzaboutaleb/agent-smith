@@ -15,7 +15,10 @@ from sandbox.sandbox import Sandbox
 
 logger = logging.getLogger(__name__)
 
-NO_CODE = "No code was found in your reply. Write it between ```python and ```."
+NO_CODE = (
+    "No code was found in your reply. Write it between ```python and ```.\n"
+    "If the task is done, call final_answer() in such a code block."
+)
 NO_OUTPUT = "Your code ran without errors, but it printed nothing. Use print() to see a value."
 EXIT_CALLED = "Your code called exit(). All variables were lost. Call final_answer() to finish."
 
