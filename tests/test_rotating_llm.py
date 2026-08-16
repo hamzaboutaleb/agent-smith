@@ -20,9 +20,11 @@ class WorkingKey:
 
 def test_next_key_is_used_when_a_limit_is_reached():
     keys = RotatingLLM([EmptyKey(), EmptyKey(), WorkingKey()])
-    llm = RetryingLLM(keys, wait=lambda seconds: None)
+    waited = []
+    llm = RetryingLLM(keys, wait=waited.append)
 
     first, second = llm.complete([]), llm.complete([])
 
     assert (first.text, first.retries) == ("391", 2)
     assert second.retries == 0  # the working key stays in use
+    assert waited == []

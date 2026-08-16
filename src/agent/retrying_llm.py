@@ -31,7 +31,8 @@ class RetryingLLM:
         return self._ask(messages, len(WAITING_TIMES))
 
     def _ask(self, messages: list[ChatMessage], retries: int) -> LLMReply:
-        return self._llm.complete(messages).model_copy(update={"retries": retries})
+        reply = self._llm.complete(messages)
+        return reply.model_copy(update={"retries": retries + reply.retries})
 
 
 def _read_waiting_time(error: APIError) -> int | None:

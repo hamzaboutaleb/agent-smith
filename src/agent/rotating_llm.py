@@ -13,9 +13,12 @@ class RotatingLLM:
         self._current = 0
 
     def complete(self, messages: list[ChatMessage]) -> LLMReply:
-        """Ask the current LLM. After a limit error, the next call uses another one."""
-        try:
-            return self._llms[self._current].complete(messages)
-        except RateLimitError:
-            self._current = (self._current + 1) % len(self._llms)
-            raise  # whoever asks again must count this request
+        """Ask with the current key. Try each other key once if a limit is reached."""
+        for refused in range(len(self._llms)):
+            try:
+                reply = self._llms[self._current].complete(messages)
+                return reply.model_copy(update={"retries": refused})
+            except RateLimitError as error:
+                self._current = (self._current + 1) % len(self._llms)
+                last_error = error
+        raise last_error
