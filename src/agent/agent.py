@@ -2,6 +2,7 @@
 
 import logging
 import time
+from collections.abc import Callable
 
 from openai import OpenAIError
 from pydantic import BaseModel
@@ -22,6 +23,9 @@ NO_CODE = (
 NO_OUTPUT = "Your code ran without errors, but it printed nothing. Use print() to see a value."
 EXIT_CALLED = "Your code called exit(). All variables were lost. Call final_answer() to finish."
 
+AnswerCheck = Callable[[str], str | None]
+"""Returns what is wrong with a final answer, or None if it is accepted."""
+
 
 class AgentResult(BaseModel):
     """The answer of the agent, and the steps that led to it."""
@@ -34,10 +38,17 @@ class AgentResult(BaseModel):
 class Agent:
     """Solves a task by letting an LLM write code and see its result."""
 
-    def __init__(self, llm: LLM, sandbox: Sandbox, system_prompt: str) -> None:
+    def __init__(
+        self,
+        llm: LLM,
+        sandbox: Sandbox,
+        system_prompt: str,
+        check_answer: AnswerCheck = lambda answer: None,
+    ) -> None:
         self._llm = llm
         self._sandbox = sandbox
         self._system_prompt = system_prompt
+        self._check_answer = check_answer
 
     def solve(self, task: str, max_steps: int) -> AgentResult:
         """Work until there is a final answer, the last step, or no reply from the LLM."""
@@ -70,9 +81,16 @@ class Agent:
         if code is None:
             return SandboxResult(output=NO_CODE)
         try:
-            return self._sandbox.run(show_last_value(code))
+            return self._refuse_wrong_answer(self._sandbox.run(show_last_value(code)))
         except SystemExit:
             return SandboxResult(output=EXIT_CALLED)
+
+    def _refuse_wrong_answer(self, result: SandboxResult) -> SandboxResult:
+        """Replace an answer that fails the check by an explanation for the LLM."""
+        if result.final_answer is None:
+            return result
+        problem = self._check_answer(result.final_answer)
+        return SandboxResult(output=result.output + problem) if problem else result
 
 
 def _log_step(step: StepMetrics) -> None:

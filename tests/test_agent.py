@@ -95,6 +95,18 @@ def test_agent_gives_up_after_the_last_step(sandbox):
     assert len(llm.received) == 3
 
 
+def test_llm_can_correct_a_refused_answer(sandbox):
+    llm = FakeLLM(["```python\nfinal_answer('many')\n```", ANSWER])
+
+    def check_answer(answer):
+        return None if answer.isdigit() else "Answer with a number."
+
+    result = Agent(llm, sandbox, RULES, check_answer).solve("What is 17 * 23?", max_steps=5)
+
+    assert result.final_answer == "391"
+    assert llm.received[-1] == "Observation: Answer with a number."
+
+
 def test_steps_are_kept_when_the_llm_fails(sandbox):
     class FailingLLM(FakeLLM):
         def complete(self, messages):
