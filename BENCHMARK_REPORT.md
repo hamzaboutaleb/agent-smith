@@ -1,0 +1,115 @@
+# Benchmark report
+
+This report compares LLMs on SWE-bench tasks, all with our own agent. The moulinette graded every patch.
+The `solution.json` file of each run is in [`benchmark/`](benchmark), in one folder per task.
+
+## 1. Setup
+
+### Models
+
+| Model | Provider | Reasoning effort |
+|---|---|---|
+| `qwen/qwen3.8-27b` | Groq | none |
+| `openai/gpt-oss-120b` | Groq | low |
+| `openai/gpt-oss-20b` | Groq | low |
+| `nvidia/nemotron-3.5-super-vl:free` | OpenRouter | none |
+
+Both providers have a free tier. The rest of this report uses the short model names.
+
+### Tasks
+
+| Task | Project |
+|---|---|
+| `sympy__sympy-14711` | SymPy |
+| `scikit-learn__scikit-learn-13439` | scikit-learn |
+| `django__django-11066` | Django |
+
+These three tasks belong to the exam and come from three different projects, so a model cannot do well
+by knowing only one code base. The two strongest models also ran on the other three exam tasks.
+
+### Limits of this comparison
+
+- **Four models instead of five, and one missing run.** nemotron did not run on Django.
+- **Few runs.** Most combinations ran once. The same model can pass and fail the same task, so a
+  single result is weak evidence.
+- **The agent changed between runs.** The version column in the results shows which runs are comparable.
+- **Known bugs.** SWE-bench is public, so a model may know a fix from its training data.
+
+| Version | Change |
+|---|---|
+| A | first version that could finish a SWE-bench task |
+| B | asks the LLM to start with the tests, and shows only the test output |
+| C | waits as long as the provider asks, and tries every API key first |
+| D | tells the LLM how to finish when its reply has no code |
+| E | refuses a final answer that is not a git patch |
+
+## 2. Results
+
+A run may use 30 iterations, 300,000 input tokens, 10,000 output tokens and 900 seconds.
+No run broke these limits.
+
+### The three compared tasks
+
+| Task | Model | Run | Version | Result | Iterations | Input tokens | Output tokens | Time |
+|---|---|---|---|---|---|---|---|---|
+| sympy-14711 | qwen3.8-27b | 1 | B | **Pass** | 5 | 11,271 | 370 | 20 s |
+| sympy-14711 | gpt-oss-120b | 1 | D | Fail: empty patch | 7 | 19,046 | 1,372 | 94 s |
+| sympy-14711 | gpt-oss-120b | 2 | D | **Pass** | 5 | 11,934 | 1,160 | 11 s |
+| sympy-14711 | gpt-oss-20b | 1 | D | Fail: error 400 | 0 | 0 | 0 | 1 s |
+| sympy-14711 | nemotron-3.5-super-vl | 1 | A | **Pass** | 28 | 193,594 | 3,618 | 89 s |
+| sympy-14711 | nemotron-3.5-super-vl | 2 | B | Fail: daily limit | 0 | 0 | 0 | 65 s |
+| scikit-learn-13439 | qwen3.8-27b | 1 | B | **Pass** | 9 | 31,338 | 372 | 224 s |
+| scikit-learn-13439 | gpt-oss-120b | 1 | C | Fail: error 413 | 17 | 56,105 | 3,306 | 349 s |
+| scikit-learn-13439 | gpt-oss-120b | 2 | D | Fail: error 400 | 0 | 0 | 0 | 1 s |
+| scikit-learn-13439 | gpt-oss-120b | 3 | D | **Pass** | 7 | 16,956 | 2,150 | 54 s |
+| scikit-learn-13439 | gpt-oss-20b | 1 | C | Fail: error 400 | 0 | 0 | 0 | 169 s |
+| scikit-learn-13439 | nemotron-3.5-super-vl | 1 | D | Fail: no answer | 30 | 275,112 | 3,452 | 97 s |
+| django-11066 | qwen3.8-27b | 1 | D | **Pass** | 4 | 13,929 | 190 | 94 s |
+| django-11066 | gpt-oss-120b | 1 | D | **Pass** | 4 | 9,684 | 381 | 10 s |
+| django-11066 | gpt-oss-20b | 1 | D | Fail: error 400 | 0 | 0 | 0 | 1 s |
+| django-11066 | nemotron-3.5-super-vl | – | – | not run | – | – | – | – |
+
+- **Error 400**: "Tool choice is none, but model called a tool". The model tried to use the tool format
+  of the provider instead of writing a code block, and Groq rejected the reply.
+- **Error 413**: the conversation had grown to 8,022 tokens, and Groq allows 8,000 per minute.
+- **Daily limit**: OpenRouter allows 50 free requests per day. This run says nothing about the model.
+
+### The other exam tasks
+
+| Task | Model | Run | Version | Result | Iterations | Input tokens | Output tokens | Time |
+|---|---|---|---|---|---|---|---|---|
+| sympy-18189 | qwen3.8-27b | 1 | D | **Pass** | 4 | 10,420 | 235 | 52 s |
+| sympy-18189 | gpt-oss-120b | 1 | D | **Pass** | 5 | 11,636 | 1,194 | 52 s |
+| sympy-13480 | qwen3.8-27b | 1 | D | Fail: answer was a sentence | 7 | 19,884 | 400 | 139 s |
+| sympy-13480 | qwen3.8-27b | 2 | E | **Pass** | 6 | 15,136 | 299 | 77 s |
+| sympy-13480 | gpt-oss-120b | 1 | D | Fail: empty patch | 4 | 5,428 | 509 | 37 s |
+| sympy-13480 | gpt-oss-120b | 2 | E | **Pass** | 4 | 8,111 | 447 | 22 s |
+| xarray-4629 | qwen3.8-27b | 1 | E | **Pass** | 6 | 21,162 | 253 | 130 s |
+| xarray-4629 | gpt-oss-120b | 1 | E | **Pass** | 11 | 36,794 | 2,844 | 170 s |
+
+The second runs on sympy-13480 do not show that version E helped: both models handed in a valid patch
+at the first try, so the new check had nothing to refuse.
+
+## 3. Provider reliability
+
+These numbers cover all 23 runs. One step needs one reply from the LLM, and each retry is one more request.
+
+| Model | Provider | Response time | Time per step with waiting | Retries | Steps that needed a retry | Availability |
+|---|---|---|---|---|---|---|
+| qwen3.8-27b | Groq | 1.3 s | 13.7 s | 37 | 19 of 41 | 41 of 41 (100%) |
+| gpt-oss-120b | Groq | 0.9 s | 7.3 s | 26 | 19 of 64 | 64 of 66 (97%) |
+| gpt-oss-20b | Groq | – | – | – | – | 0 of 3 (0%) |
+| nemotron-3.5-super-vl | OpenRouter | 2.8 s | 2.8 s | 0 | 0 of 58 | 58 of 59 (98%) |
+
+- **Response time** is the average over the steps that needed no retry, so it contains no waiting.
+- **Availability** is the share of steps that got a reply in the end, after retries if needed.
+- Retries of a step that never got a reply are not saved in `solution.json`, so they are not counted here.
+
+What this means:
+
+- **Groq answers fast, but its limit per minute slows the agent down.** It allows 8,000 tokens per minute
+  for each model. A step with qwen took ten times longer with waiting than a reply without it.
+- **OpenRouter was slower per reply, but none of its 58 replies needed a retry.** Its limit is 50 free
+  requests per day. One nemotron run used 30 of them, and another run got no reply because none were left.
+- **gpt-oss-20b was not usable with our agent.** All three runs ended with error 400 at the first step.
+  The same error stopped one run of gpt-oss-120b.
