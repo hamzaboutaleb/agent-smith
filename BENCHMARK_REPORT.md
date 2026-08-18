@@ -113,3 +113,45 @@ What this means:
   requests per day. One nemotron run used 30 of them, and another run got no reply because none were left.
 - **gpt-oss-20b was not usable with our agent.** All three runs ended with error 400 at the first step.
   The same error stopped one run of gpt-oss-120b.
+
+## 4. Intermediary metrics
+
+We read these values from the steps in the `solution.json` files. Three runs of gpt-oss-20b, one of
+gpt-oss-120b and one of nemotron are missing, because they ended before their first step.
+
+- **First read** and **first edit**: the first step that opens or changes the file that has to be
+  repaired. An edit that fails does not count.
+- **Tests pass**: the first step in which all tests pass.
+- **Steps after pass**: the steps between that step and `final_answer`. Zero is ideal.
+
+| Task | Model | Run | First read | First edit | Tests pass | Final answer | Steps after pass |
+|---|---|---|---|---|---|---|---|
+| sympy-14711 | qwen3.8-27b | 1 | 2 | 4 | 4 | 5 | 0 |
+| scikit-learn-13439 | qwen3.8-27b | 1 | 4 | 7 | 8 | 9 | 0 |
+| django-11066 | qwen3.8-27b | 1 | 2 | 3 | 3 | 4 | 0 |
+| sympy-18189 | qwen3.8-27b | 1 | 2 | 3 | 3 | 4 | 0 |
+| sympy-13480 | qwen3.8-27b | 1 | 2 | 3 | 3 | 7 | 3 |
+| sympy-13480 | qwen3.8-27b | 2 | 2 | 5 | 5 | 6 | 0 |
+| xarray-4629 | qwen3.8-27b | 1 | 3 | 4 | 5 | 6 | 0 |
+| sympy-14711 | gpt-oss-120b | 1 | 4 | never | never | 7 | – |
+| sympy-14711 | gpt-oss-120b | 2 | never | 3 | 3 | 5 | 1 |
+| scikit-learn-13439 | gpt-oss-120b | 1 | 11 | 10 | 12 | never | – |
+| scikit-learn-13439 | gpt-oss-120b | 3 | 5 | 4 | 6 | 7 | 0 |
+| django-11066 | gpt-oss-120b | 1 | never | 3 | 3 | 4 | 0 |
+| sympy-18189 | gpt-oss-120b | 1 | never | 4 | 4 | 5 | 0 |
+| sympy-13480 | gpt-oss-120b | 1 | never | never | never | 4 | – |
+| sympy-13480 | gpt-oss-120b | 2 | never | 3 | 3 | 4 | 0 |
+| xarray-4629 | gpt-oss-120b | 1 | 6 | 1 | 9 | 11 | 1 |
+| sympy-14711 | nemotron-3.5-super-vl | 1 | 1 | 7 | 26 | 28 | 1 |
+| scikit-learn-13439 | nemotron-3.5-super-vl | 1 | 7 | 17 | never | never | – |
+
+What this means:
+
+- **qwen works in the right order.** It ran the tests first, read the file, and only then edited it, in
+  all seven runs. Six runs handed in the answer directly after the tests passed.
+- **gpt-oss-120b edits without looking.** In all seven runs with an edit, it had not read the file
+  before. This is fast when the guess is right. On scikit-learn, its first edit broke the file in both runs.
+- **gpt-oss-120b often sends no code.** This happened in 21 of its 64 steps, and in none of the 41
+  steps of qwen. Each of these steps costs a request without any progress.
+- **nemotron explores for too long.** On scikit-learn it needed 17 steps for its first edit, never ran
+  the tests, and used all 30 steps.
