@@ -200,3 +200,28 @@ it costs one sentence.
 **Possible side effect.** The sentence may also invite the model to finish too early. On sympy-14711,
 run 1, it sent two replies without code and then handed in an empty patch. Version E now refuses such
 an answer.
+
+## 6. Conclusions
+
+| Model | Tasks solved | Runs passed | Average input tokens per run | Decision |
+|---|---|---|---|---|
+| qwen3.8-27b | 6 of 6 | 6 of 7 | 17,591 | **selected** |
+| gpt-oss-120b | 6 of 6 | 6 of 10 | 19,522 | second choice |
+| nemotron-3.5-super-vl | 1 of 2 | 1 of 3 | 234,353 | disregarded |
+| gpt-oss-20b | 0 of 3 | 0 of 3 | – | disregarded |
+
+A task counts as solved if at least one run passed. The average leaves out runs without any step.
+
+- **We selected qwen3.8-27b.** It passed the most runs, always sent code, and read the file before each
+  first edit. Its only failure was a correct repair with a sentence as the answer, and the agent now
+  refuses such an answer. Its weak point is time: 19 of its 41 steps had to wait for the limit of Groq.
+- **gpt-oss-120b is the second choice.** It also solved every task, and often in less time. But it
+  failed in four of ten runs, for three different reasons: an empty patch, error 400 and error 413.
+  The user can choose it with `--model-name`; the agent does not switch by itself.
+- **nemotron-3.5-super-vl can be disregarded.** It used about 13 times more input tokens than qwen. Two
+  such runs use up the 50 free requests of a day. Its successful run used an older agent, so a new run
+  could need fewer steps.
+- **gpt-oss-20b can be disregarded.** It never completed a single step with our agent.
+
+**What is still open.** A fifth model and the Django run of nemotron are missing. More runs per model
+would show how much of the difference between qwen and gpt-oss-120b is chance.
