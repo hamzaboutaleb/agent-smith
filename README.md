@@ -130,8 +130,9 @@ The agent loop knows only an `LLM` interface with one method, `complete`. Three 
 5. The loop ends when the code calls `final_answer()`, or after the last allowed step.
 
 An answer without code gets an explanation of the expected format. If the last line of the code is
-an expression, its value is printed. If the LLM service fails for good, the finished steps are still
-saved, together with the error.
+an expression, its value is printed. A SWE-bench answer that is not a git patch is refused, and the LLM
+can try again. If the LLM service fails for good, the finished steps are still saved, together with
+the error.
 
 ## Sandbox design
 
@@ -175,20 +176,20 @@ Python function, so the LLM calls it like any other function. Tools run outside 
 
 ## Benchmark results and analysis
 
-First results, graded by the moulinette of the project:
+Four models worked on the SWE-bench tasks of the exam. The moulinette graded every patch:
 
-| Task | Model | Result | Steps | Input tokens | Output tokens | Time |
-|---|---|---|---|---|---|---|
-| sympy__sympy-14711 | nemotron-3.5-super-vl | passed | 25 | 184,518 | 4,459 | 123 s |
-| sympy__sympy-14711 | nemotron-3.5-super-vl | passed | 28 | 193,594 | 3,618 | 89 s |
-| sympy__sympy-14711 | qwen3.8-27b | passed | 5 | 11,271 | 370 | 20 s |
-| scikit-learn__scikit-learn-13439 | qwen3.8-27b | passed | 9 | 31,338 | 372 | 224 s |
+| Model | Provider | Tasks solved | Runs passed | Average input tokens per run |
+|---|---|---|---|---|
+| qwen3.8-27b | Groq | 6 of 6 | 6 of 7 | 17,591 |
+| gpt-oss-120b | Groq | 6 of 6 | 6 of 10 | 19,522 |
+| nemotron-3.5-super-vl | OpenRouter | 1 of 2 | 1 of 3 | 234,353 |
+| gpt-oss-20b | Groq | 0 of 3 | 0 of 3 | – |
 
-- The agent was improved between these runs. The last two used a prompt that starts with the tests,
-  and a shorter test output. The model changed too, so the table does not show which change helped.
-- Most of the 224 seconds were spent waiting for the token limit of the free service.
+We selected qwen3.8-27b: it passed the most runs, always sent code, and read a file before editing it.
+On MBPP, it solved all five exam tasks, in two steps each.
 
-A comparison of more models will follow in `BENCHMARK_REPORT.md`.
+[`BENCHMARK_REPORT.md`](BENCHMARK_REPORT.md) contains every run, the metrics, an ablation study and the
+limits of this comparison.
 
 ## Resources
 
