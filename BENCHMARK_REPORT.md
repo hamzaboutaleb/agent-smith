@@ -155,3 +155,48 @@ What this means:
   steps of qwen. Each of these steps costs a request without any progress.
 - **nemotron explores for too long.** On scikit-learn it needed 17 steps for its first edit, never ran
   the tests, and used all 30 steps.
+
+## 5. Ablation study
+
+**Problem.** On scikit-learn, gpt-oss-120b repaired the bug and all tests passed at step 12. It then
+wrote that all tests pass, but without any code, at steps 13 and 16. The agent only answered that it found
+no code. The model never called `final_answer`, and the conversation grew until Groq refused it.
+
+**Change.** Between versions C and D we added one sentence to the answer of the agent. Nothing else in
+the agent changed.
+
+```
+  No code was found in your reply. Write it between ```python and ```.
++ If the task is done, call final_answer() in such a code block.
+```
+
+**Same task, same model** (scikit-learn-13439, gpt-oss-120b):
+
+| Run | Version | Result | Iterations | Input tokens | Output tokens | Time |
+|---|---|---|---|---|---|---|
+| 1 | C (before) | Fail: error 413 | 17 | 56,105 | 3,306 | 349 s |
+| 2 | D (after) | Fail: error 400 | 0 | 0 | 0 | 1 s |
+| 3 | D (after) | **Pass** | 7 | 16,956 | 2,150 | 54 s |
+
+**These runs alone do not prove that the change helped.** Run 2 failed before the agent could do
+anything. In run 3 the model called `final_answer` directly after the tests passed, so it did not need
+the new sentence at that point.
+
+**The next step after such a reply shows more.** We looked at every reply of gpt-oss-120b
+that had no code although the tests had already passed:
+
+| Version | Task | Step | Reply without code | Next step |
+|---|---|---|---|---|
+| C (before) | scikit-learn-13439 | 13 | said that the tests pass | wrote a diff as Python code |
+| C (before) | scikit-learn-13439 | 16 | said that the tests pass | copied the class as Python code |
+| D (after) | sympy-14711, run 2 | 4 | `final_answer(...)` without a code block | called `final_answer` |
+| E (after) | xarray-4629 | 10 | said that the tests pass | called `final_answer` |
+
+Before the change, the model finished in 0 of 2 cases. After it, in 2 of 2. But on sympy-14711 it already
+wanted to finish, so the old answer might have been enough there. The clearest case is xarray-4629. The
+numbers are small and the tasks differ, so this is a sign and not a proof. We kept the change, because
+it costs one sentence.
+
+**Possible side effect.** The sentence may also invite the model to finish too early. On sympy-14711,
+run 1, it sent two replies without code and then handed in an empty patch. Version E now refuses such
+an answer.
