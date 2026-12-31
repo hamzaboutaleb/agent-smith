@@ -205,5 +205,5 @@ limits of this comparison.
 ### How AI was used
 
 An AI coding assistant was used in all parts of the project: to explain the concepts, to propose the
-design, to write code, tests and this README, and to analyse the runs of the agent. The work was done
+design, to write tests and this README, and to help analyse the runs of the agent. The work was done
 in small steps, and the author approved each step before it was written.
